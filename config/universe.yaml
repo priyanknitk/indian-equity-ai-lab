@@ -1,0 +1,15 @@
+# Prototype universe only. Not a historical constituent list.
+benchmark: NIFTY_50
+universe_name: initial_liquid_sample
+symbols:
+  - RELIANCE
+  - HDFCBANK
+  - ICICIBANK
+  - INFY
+  - TCS
+  - LT
+  - BHARTIARTL
+  - ITC
+  - SBIN
+  - SUNPHARMA
+exchange_suffix: .NS

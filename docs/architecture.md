@@ -1,0 +1,15 @@
+# Architecture
+
+## Initial flow
+
+Market data provider -> ingestion adapter -> raw immutable files -> validation and normalization -> Parquet datasets -> DuckDB/Polars analytics -> feature pipeline -> experiment/backtest engine.
+
+## Design principles
+
+1. Keep provider-specific code behind adapters.
+2. Preserve raw source data separately from adjusted/derived data.
+3. Attach retrieval timestamps, source identifiers, and schema versions to datasets.
+4. Use exchange-local trading dates and explicit timezone handling.
+5. Make feature calculations deterministic and testable.
+6. Keep strategy decisions separate from risk controls and execution.
+7. Do not add broker execution in the initial research milestone.
