@@ -3,7 +3,7 @@
 import hashlib
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import polars as pl
@@ -52,7 +52,7 @@ def write_symbol_dataset(
         "rows": combined.height,
         "first_date": str(combined["date"].min()),
         "last_date": str(combined["date"].max()),
-        "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+        "retrieved_at_utc": datetime.now(UTC).isoformat(),
         "sha256": digest,
         "price_adjustment": "provider-defined; do not assume adjusted prices",
     }
