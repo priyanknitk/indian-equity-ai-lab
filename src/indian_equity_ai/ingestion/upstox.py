@@ -59,7 +59,7 @@ class UpstoxHistoricalProvider:
         for candle in candles:
             if len(candle) < 6:
                 raise UpstoxError(f"Malformed candle returned for {symbol}: {candle}")
-            timestamp = datetime.fromisoformat(str(candle[0]).replace("Z", "+00:00"))
+            timestamp = datetime.fromisoformat(str(candle[0]))
             rows.append({
                 "date": timestamp.date(),
                 "symbol": symbol.upper(),
