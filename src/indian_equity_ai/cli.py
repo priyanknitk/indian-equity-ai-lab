@@ -12,6 +12,10 @@ from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.upstox import UpstoxHistoricalProvider
 
 app = typer.Typer(help="Indian Equity AI Lab research tools.")
+INSTRUMENTS_OPTION = typer.Option(
+    Path("config/instruments.csv"), help="CSV with symbol,instrument_key columns"
+)
+DATA_DIR_OPTION = typer.Option(Path("data/raw"), help="Local raw data directory")
 
 
 @app.command()
@@ -26,10 +30,8 @@ def status() -> None:
 def ingest(
     start: str = typer.Option(..., help="Start date inclusive (YYYY-MM-DD)"),
     end: str = typer.Option(..., help="End date inclusive (YYYY-MM-DD)"),
-    instruments: Path = typer.Option(
-        Path("config/instruments.csv"), help="CSV with symbol,instrument_key columns"
-    ),
-    data_dir: Path = typer.Option(Path("data/raw"), help="Local raw data directory"),
+    instruments: Path = INSTRUMENTS_OPTION,
+    data_dir: Path = DATA_DIR_OPTION,
 ) -> None:
     """Fetch daily OHLCV data from Upstox and persist validated Parquet files."""
     token = os.environ.get("UPSTOX_ACCESS_TOKEN")
