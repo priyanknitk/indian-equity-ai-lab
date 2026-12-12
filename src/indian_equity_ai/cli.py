@@ -1,7 +1,15 @@
 """Command-line entry point."""
 
+import csv
+import os
+from datetime import date
+from pathlib import Path
+
 import typer
 from rich import print
+
+from indian_equity_ai.ingestion.pipeline import ingest_symbols
+from indian_equity_ai.ingestion.upstox import UpstoxHistoricalProvider
 
 app = typer.Typer(help="Indian Equity AI Lab research tools.")
 
@@ -9,8 +17,48 @@ app = typer.Typer(help="Indian Equity AI Lab research tools.")
 @app.command()
 def status() -> None:
     """Show the current scaffold status."""
-    print("[bold]Indian Equity AI Lab[/bold] — scaffold initialized.")
-    print("Next: implement and validate a licensed historical data provider.")
+    print("[bold]Indian Equity AI Lab[/bold] — data foundation initialized.")
+    print("Provider: Upstox Historical Candle API V3")
+    print("Storage: local Parquet with JSON provenance manifests")
+
+
+@app.command()
+def ingest(
+    start: str = typer.Option(..., help="Start date inclusive (YYYY-MM-DD)"),
+    end: str = typer.Option(..., help="End date inclusive (YYYY-MM-DD)"),
+    instruments: Path = typer.Option(
+        Path("config/instruments.csv"), help="CSV with symbol,instrument_key columns"
+    ),
+    data_dir: Path = typer.Option(Path("data/raw"), help="Local raw data directory"),
+) -> None:
+    """Fetch daily OHLCV data from Upstox and persist validated Parquet files."""
+    token = os.environ.get("UPSTOX_ACCESS_TOKEN")
+    if not token:
+        raise typer.BadParameter("Set UPSTOX_ACCESS_TOKEN in your environment")
+    if not instruments.exists():
+        raise typer.BadParameter(
+            f"{instruments} not found. Copy config/instruments.example.csv to config/instruments.csv "
+            "and fill in instrument keys from Upstox."
+        )
+
+    mapping: dict[str, str] = {}
+    with instruments.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            symbol = (row.get("symbol") or "").strip().upper()
+            key = (row.get("instrument_key") or "").strip()
+            if symbol and key:
+                mapping[symbol] = key
+    if not mapping:
+        raise typer.BadParameter("No instrument mappings found in CSV")
+
+    provider = UpstoxHistoricalProvider(token)
+    results = ingest_symbols(
+        provider, mapping, date.fromisoformat(start), date.fromisoformat(end), data_dir,
+        on_result=lambda symbol, path, rows: print(
+            f"[green]OK[/green] {symbol}: {rows} rows -> {path}"
+        ),
+    )
+    print(f"[bold green]Completed:[/bold green] {len(results)} symbol datasets")
 
 
 if __name__ == "__main__":

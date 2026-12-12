@@ -24,11 +24,28 @@ def test_valid_ohlcv_passes() -> None:
 
 def test_invalid_high_low_fails() -> None:
     frame = sample_frame().with_columns(pl.lit(95.0).alias("high"))
-    with pytest.raises(ValueError, match="sanity"):
+    with pytest.raises(ValueError, match="price range"):
         validate_ohlcv(frame)
 
 
 def test_missing_column_fails() -> None:
-    frame = sample_frame().drop("volume")
     with pytest.raises(ValueError, match="Missing"):
+        validate_ohlcv(sample_frame().drop("volume"))
+
+
+def test_duplicate_date_symbol_fails() -> None:
+    frame = pl.concat([sample_frame(), sample_frame()])
+    with pytest.raises(ValueError, match="Duplicate"):
+        validate_ohlcv(frame)
+
+
+def test_null_price_fails() -> None:
+    frame = sample_frame().with_columns(pl.lit(None, dtype=pl.Float64).alias("close"))
+    with pytest.raises(ValueError, match="null"):
+        validate_ohlcv(frame)
+
+
+def test_zero_price_fails() -> None:
+    frame = sample_frame().with_columns(pl.lit(0.0).alias("close"))
+    with pytest.raises(ValueError, match="positive"):
         validate_ohlcv(frame)

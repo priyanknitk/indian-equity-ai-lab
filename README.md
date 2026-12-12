@@ -8,46 +8,60 @@ An open-source research platform for systematic trading, quantitative finance, a
 
 **EXP-001 — Momentum + Volume** investigates whether recent price momentum, combined with unusual trading volume, is associated with subsequent 5-session relative outperformance among NSE-listed equities.
 
-The initial milestone is a reproducible daily market-data pipeline. No live trading or broker execution is included.
+## Data foundation status
+
+The first ingestion milestone includes:
+- Provider-neutral historical data contract.
+- Upstox Historical Candle API V3 adapter for daily OHLCV.
+- OHLCV validation and duplicate detection.
+- Local Parquet persistence with atomic file replacement.
+- JSON provenance manifests and SHA-256 checksums.
+- Automated tests and GitHub Actions CI.
+
+The Upstox adapter requires an access token and an instrument-key mapping. No credentials or market data are stored in Git.
 
 ## Quick start
 
 Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync
+uv sync --extra dev
 uv run pytest
-uv run python -m indian_equity_ai.cli --help
+uv run ieal status
 ```
 
-## Project status
+Configure your Upstox credentials and instrument mapping:
 
-Early-stage research scaffold. Data ingestion, data validation, feature engineering, and backtesting are being developed incrementally. Do not interpret placeholder modules or example configurations as validated trading strategies.
+```bash
+export UPSTOX_ACCESS_TOKEN="your-access-token"
+cp config/instruments.example.csv config/instruments.csv
+# Fill symbol,instrument_key using the current Upstox instrument master.
+```
+
+Fetch a daily range:
+
+```bash
+uv run ieal ingest --start 2020-01-01 --end 2026-12-12
+```
+
+Files are written under `data/raw/provider=upstox/interval=1d/`. The `data/` directory is intentionally excluded from version control.
 
 ## Repository layout
 
 ```text
-config/       Experiment and universe configuration
+config/       Experiment and instrument configuration
 docs/         Architecture, data policy, methodology
 experiments/  Reproducible experiment definitions
-src/          Python package
+src/          Python package and ingestion pipeline
 tests/        Automated tests
 ```
 
-## Data policy
+## Important limitations
 
-Raw, processed, and derived market data are excluded from version control by default. Before redistributing any dataset, verify the provider's licensing and redistribution terms. This repository should contain code and metadata needed to obtain data, not unlicensed vendor data.
-
-## Reproducibility
-
-Every experiment should document:
-- hypothesis and pre-registered evaluation criteria
-- universe definition and constituent-history limitations
-- data provider, retrieval date, and adjustment methodology
-- feature definitions and availability timestamps
-- execution assumptions, costs, and slippage
-- chronological train/validation/test methodology
-- code version and configuration used for results
+- The adapter stores OHLCV as returned by the provider; adjusted-price semantics must be verified before return calculations.
+- The starter universe is not point-in-time and is unsuitable for unbiased long-horizon backtests.
+- Data availability does not imply redistribution rights.
+- This milestone does not implement live trading or broker order placement.
 
 ## Disclaimer
 
