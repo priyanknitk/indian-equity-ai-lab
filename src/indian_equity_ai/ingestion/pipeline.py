@@ -1,8 +1,8 @@
 """Orchestrate provider fetch, validation, and persistence."""
 
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import Callable
 
 import polars as pl
 
