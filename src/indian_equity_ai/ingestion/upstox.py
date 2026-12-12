@@ -1,4 +1,4 @@
-"""Upstox Historical Candle API V3 adapter."""
+"""Upstox instrument resolution and Historical Candle API V3 adapter."""
 
 from datetime import date, datetime
 from urllib.parse import quote
@@ -11,6 +11,23 @@ from indian_equity_ai.ingestion.providers import CANONICAL_COLUMNS
 
 class UpstoxError(RuntimeError):
     """Raised when the Upstox API returns an unusable response."""
+
+
+def select_nse_equity_key(symbol: str, instruments: list[dict]) -> str:
+    """Select the exact NSE cash-equity instrument, rejecting ambiguous matches."""
+    matches = [
+        item for item in instruments
+        if item.get("exchange") == "NSE"
+        and item.get("segment") == "NSE_EQ"
+        and item.get("instrument_type") == "EQ"
+        and str(item.get("trading_symbol", "")).upper() == symbol.upper()
+        and item.get("instrument_key")
+    ]
+    if len(matches) != 1:
+        raise UpstoxError(
+            f"Expected one NSE_EQ/EQ instrument for {symbol}, found {len(matches)}"
+        )
+    return str(matches[0]["instrument_key"])
 
 
 class UpstoxHistoricalProvider:
@@ -26,6 +43,29 @@ class UpstoxHistoricalProvider:
             "Authorization": f"Bearer {access_token}",
         }
         self._timeout = timeout
+
+    def resolve_equity_instrument_key(self, symbol: str) -> str:
+        """Resolve a trading symbol to its unique NSE cash-equity instrument key."""
+        try:
+            response = httpx.get(
+                "https://api.upstox.com/v2/instruments/search",
+                headers=self._headers,
+                params={
+                    "query": symbol,
+                    "exchanges": "NSE",
+                    "segments": "EQ",
+                    "page_number": 1,
+                    "records": 30,
+                },
+                timeout=self._timeout,
+            )
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise UpstoxError(f"Instrument lookup failed for {symbol}: {exc}") from exc
+        if payload.get("status") != "success":
+            raise UpstoxError(f"Upstox instrument lookup failed for {symbol}: {payload}")
+        return select_nse_equity_key(symbol, payload.get("data", []))
 
     def fetch_daily(
         self, symbol: str, start: date, end: date,

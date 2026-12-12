@@ -13,12 +13,13 @@ An open-source research platform for systematic trading, quantitative finance, a
 The first ingestion milestone includes:
 - Provider-neutral historical data contract.
 - Upstox Historical Candle API V3 adapter for daily OHLCV.
+- Automatic resolution of NSE cash-equity instrument keys.
 - OHLCV validation and duplicate detection.
 - Local Parquet persistence with atomic file replacement.
 - JSON provenance manifests and SHA-256 checksums.
 - Automated tests and GitHub Actions CI.
 
-The Upstox adapter requires an access token and an instrument-key mapping. No credentials or market data are stored in Git.
+The Upstox adapter requires an access token. No credentials or market data are stored in Git.
 
 ## Quick start
 
@@ -30,15 +31,19 @@ uv run pytest
 uv run ieal status
 ```
 
-Configure your Upstox credentials and instrument mapping:
+Configure your Upstox credentials:
 
 ```bash
 export UPSTOX_ACCESS_TOKEN="your-access-token"
-cp config/instruments.example.csv config/instruments.csv
-# Fill symbol,instrument_key using the current Upstox instrument master.
 ```
 
-Fetch a daily range:
+Resolve the initial NSE cash-equity universe to Upstox instrument keys:
+
+```bash
+uv run ieal resolve-instruments
+```
+
+Fetch daily candles:
 
 ```bash
 uv run ieal ingest --start 2020-01-01 --end 2026-12-12

@@ -7,7 +7,11 @@ import pytest
 
 from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
-from indian_equity_ai.ingestion.upstox import UpstoxHistoricalProvider
+from indian_equity_ai.ingestion.upstox import (
+    UpstoxHistoricalProvider,
+    UpstoxError,
+    select_nse_equity_key,
+)
 
 
 class FakeProvider:
@@ -59,3 +63,22 @@ def test_upstox_rejects_ranges_over_decade() -> None:
         provider.fetch_daily(
             "RELIANCE", date(2000, 1, 1), date(2011, 1, 1), "NSE_EQ|TEST"
         )
+
+
+def test_instrument_resolution_selects_exact_nse_equity() -> None:
+    records = [
+        {"exchange": "BSE", "segment": "BSE_EQ", "instrument_type": "A",
+         "trading_symbol": "RELIANCE", "instrument_key": "BSE_EQ|INE002A01018"},
+        {"exchange": "NSE", "segment": "NSE_FO", "instrument_type": "FUT",
+         "trading_symbol": "RELIANCE", "instrument_key": "NSE_FO|123"},
+        {"exchange": "NSE", "segment": "NSE_EQ", "instrument_type": "EQ",
+         "trading_symbol": "RELIANCE", "instrument_key": "NSE_EQ|INE002A01018"},
+    ]
+    assert select_nse_equity_key("reliance", records) == "NSE_EQ|INE002A01018"
+
+
+def test_instrument_resolution_rejects_ambiguous_results() -> None:
+    record = {"exchange": "NSE", "segment": "NSE_EQ", "instrument_type": "EQ",
+              "trading_symbol": "RELIANCE", "instrument_key": "NSE_EQ|INE002A01018"}
+    with pytest.raises(UpstoxError, match="found 2"):
+        select_nse_equity_key("RELIANCE", [record, record])

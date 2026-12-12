@@ -1,0 +1,11 @@
+# NSE cash-equity symbols used for the initial pipeline smoke test.
+RELIANCE
+HDFCBANK
+ICICIBANK
+INFY
+TCS
+LT
+BHARTIARTL
+ITC
+SBIN
+SUNPHARMA

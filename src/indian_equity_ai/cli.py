@@ -26,6 +26,42 @@ def status() -> None:
     print("Storage: local Parquet with JSON provenance manifests")
 
 
+@app.command("resolve-instruments")
+def resolve_instruments(
+    symbols_file: Path = typer.Option(
+        Path("config/symbols.txt"), help="One NSE trading symbol per line"
+    ),
+    output: Path = typer.Option(
+        Path("config/instruments.csv"), help="Output CSV instrument mapping"
+    ),
+) -> None:
+    """Resolve configured NSE symbols to current Upstox instrument keys."""
+    token = os.environ.get("UPSTOX_ACCESS_TOKEN")
+    if not token:
+        raise typer.BadParameter("Set UPSTOX_ACCESS_TOKEN in your environment")
+    if not symbols_file.exists():
+        raise typer.BadParameter(f"Symbols file not found: {symbols_file}")
+
+    symbols = [
+        line.strip().upper()
+        for line in symbols_file.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    if not symbols:
+        raise typer.BadParameter("No symbols found")
+
+    provider = UpstoxHistoricalProvider(token)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["symbol", "instrument_key"])
+        writer.writeheader()
+        for symbol in symbols:
+            key = provider.resolve_equity_instrument_key(symbol)
+            writer.writerow({"symbol": symbol, "instrument_key": key})
+            print(f"[green]OK[/green] {symbol}: {key}")
+    print(f"[bold green]Wrote:[/bold green] {output}")
+
+
 @app.command()
 def ingest(
     start: str = typer.Option(..., help="Start date inclusive (YYYY-MM-DD)"),
@@ -39,8 +75,7 @@ def ingest(
         raise typer.BadParameter("Set UPSTOX_ACCESS_TOKEN in your environment")
     if not instruments.exists():
         raise typer.BadParameter(
-            f"{instruments} not found. Copy config/instruments.example.csv to config/instruments.csv "
-            "and fill in instrument keys from Upstox."
+            f"{instruments} not found. Run 'ieal resolve-instruments' to create it."
         )
 
     mapping: dict[str, str] = {}

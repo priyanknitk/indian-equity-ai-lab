@@ -2,10 +2,13 @@
 
 ## Provider decision for the first implementation
 
-The first authenticated adapter targets **Upstox Historical Candle API V3**. Its official documentation describes daily candles available from January 2000, with a maximum one-decade retrieval window per request. Requests require an Upstox bearer access token and an instrument key. See:
+The first authenticated adapter targets **Upstox Historical Candle API V3**. Its official documentation describes daily candles available from January 2000, with a maximum one-decade retrieval window per request. Requests require an Upstox bearer access token and an instrument key:
 - https://upstox.com/developer/api-documentation/v3/get-historical-candle-data/
 
-The adapter is intentionally isolated behind a provider-neutral interface. Zerodha Kite Connect is a viable alternative and documents archived daily candles across several years:
+Instrument keys are resolved through Upstox's authenticated Instrument Search API, filtered to the exact NSE cash-equity segment and EQ instrument type:
+- https://upstox.com/developer/api-documentation/instrument-search/
+
+The adapter is isolated behind a provider-neutral interface. Zerodha Kite Connect is a viable alternative and documents archived daily candles across several years:
 - https://kite.trade/docs/connect/v3/historical/
 
 For institutional-grade source data and explicit licensing, evaluate NSE Data & Analytics' EOD/Historical Data products:
