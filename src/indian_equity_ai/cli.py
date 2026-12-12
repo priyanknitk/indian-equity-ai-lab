@@ -16,6 +16,12 @@ INSTRUMENTS_OPTION = typer.Option(
     Path("config/instruments.csv"), help="CSV with symbol,instrument_key columns"
 )
 DATA_DIR_OPTION = typer.Option(Path("data/raw"), help="Local raw data directory")
+SYMBOLS_FILE_OPTION = typer.Option(
+    Path("config/symbols.txt"), help="One NSE trading symbol per line"
+)
+OUTPUT_FILE_OPTION = typer.Option(
+    Path("config/instruments.csv"), help="Output CSV instrument mapping"
+)
 
 
 @app.command()
@@ -28,12 +34,8 @@ def status() -> None:
 
 @app.command("resolve-instruments")
 def resolve_instruments(
-    symbols_file: Path = typer.Option(
-        Path("config/symbols.txt"), help="One NSE trading symbol per line"
-    ),
-    output: Path = typer.Option(
-        Path("config/instruments.csv"), help="Output CSV instrument mapping"
-    ),
+    symbols_file: Path = SYMBOLS_FILE_OPTION,
+    output: Path = OUTPUT_FILE_OPTION,
 ) -> None:
     """Resolve configured NSE symbols to current Upstox instrument keys."""
     token = os.environ.get("UPSTOX_ACCESS_TOKEN")

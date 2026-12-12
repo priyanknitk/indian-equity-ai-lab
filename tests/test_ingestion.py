@@ -8,8 +8,8 @@ import pytest
 from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
 from indian_equity_ai.ingestion.upstox import (
-    UpstoxHistoricalProvider,
     UpstoxError,
+    UpstoxHistoricalProvider,
     select_nse_equity_key,
 )
 
