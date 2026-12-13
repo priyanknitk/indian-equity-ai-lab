@@ -102,6 +102,36 @@ def run_nse_cm_quality_audit(
                 "issue": "manifest_row_count_mismatch",
                 "detail": f"manifest={expected_rows};parquet={actual_rows}",
             })
+        actual_warning_rows = frame.filter(
+            pl.col("validation_status") == "warning"
+        ).height
+        expected_warning_rows = manifest.get("warning_rows")
+        if (
+            expected_warning_rows is not None
+            and int(expected_warning_rows) != actual_warning_rows
+        ):
+            integrity_issues.append({
+                "date_file": parquet_path.name,
+                "issue": "manifest_warning_count_mismatch",
+                "detail": (
+                    f"manifest={expected_warning_rows};parquet={actual_warning_rows}"
+                ),
+            })
+        actual_conflict_rows = frame.filter(
+            pl.col("validation_status") == "conflict"
+        ).height
+        expected_conflict_rows = manifest.get("conflict_rows")
+        if (
+            expected_conflict_rows is not None
+            and int(expected_conflict_rows) != actual_conflict_rows
+        ):
+            integrity_issues.append({
+                "date_file": parquet_path.name,
+                "issue": "manifest_conflict_count_mismatch",
+                "detail": (
+                    f"manifest={expected_conflict_rows};parquet={actual_conflict_rows}"
+                ),
+            })
 
         target_sha = manifest.get("target_sha256")
         actual_sha = _sha256(parquet_path)
