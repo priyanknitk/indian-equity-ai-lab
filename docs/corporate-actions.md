@@ -26,7 +26,7 @@ Raw OHLCV remains immutable and unadjusted. `build_price_adjustment_factors` cur
 
 Dividends and interest payments are recorded separately but are not subtracted from historical prices by this function. Dividend-adjusted prices and total-return series require an explicit methodology (including special dividends, taxes, and reinvestment assumptions). Rights issues, demergers, mergers and buybacks also need action-specific valuation logic; they are intentionally not auto-adjusted. Never treat a simple split/bonus-adjusted close as a total-return series.
 
-## Identity and survivorship
+For the deterministic factor invariants and the separate empirical-review boundary, see [Corporate-action adjustment validation](corporate-action-validation.md).\n\n## Identity and survivorship
 
 Symbols are exchange labels, not permanent security identifiers. Use ISIN as the preferred security identity and maintain symbol mappings with effective dates and source provenance. A daily Bhavcopy observation is evidence that a symbol/series/ISIN mapping was present on that date; it does not by itself establish the mapping's start or end date. Do not infer validity intervals from first/last observations without an explicit rule and review.
 
