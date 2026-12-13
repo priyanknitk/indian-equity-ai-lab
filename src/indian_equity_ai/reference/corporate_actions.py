@@ -1,0 +1,141 @@
+"""Canonical corporate-action events and split/bonus adjustment factors.
+
+Raw OHLCV is never modified. Factors returned here are intended for a derived
+price view and are explicitly limited to share-count-changing actions.
+"""
+
+import csv
+import hashlib
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Iterable
+
+ACTION_TYPES = {"split", "bonus", "dividend", "rights", "buyback", "other"}
+
+
+@dataclass(frozen=True, slots=True)
+class CorporateAction:
+    """One normalized corporate action with source provenance."""
+
+    symbol: str
+    action_type: str
+    ex_date: date
+    source: str
+    isin: str | None = None
+    announcement_date: date | None = None
+    record_date: date | None = None
+    shares_per_old_share: Decimal | None = None
+    cash_amount: Decimal | None = None
+    purpose: str = ""
+    source_url: str = ""
+    event_id: str = ""
+
+    def __post_init__(self) -> None:
+        symbol = self.symbol.strip().upper()
+        isin = self.isin.strip().upper() if self.isin else None
+        action_type = self.action_type.strip().lower()
+        if not symbol and not isin:
+            raise ValueError("Corporate action requires a symbol or ISIN")
+        if action_type not in ACTION_TYPES:
+            raise ValueError(f"Unsupported action_type: {action_type}")
+        if not self.source.strip():
+            raise ValueError("Corporate action source is required")
+        if action_type in {"split", "bonus"}:
+            if self.shares_per_old_share is None or self.shares_per_old_share <= 0:
+                raise ValueError(
+                    f"{action_type} requires a positive shares_per_old_share ratio"
+                )
+        if self.cash_amount is not None and self.cash_amount < 0:
+            raise ValueError("cash_amount cannot be negative")
+        object.__setattr__(self, "symbol", symbol)
+        object.__setattr__(self, "isin", isin)
+        object.__setattr__(self, "action_type", action_type)
+        if not self.event_id:
+            identity = "|".join(
+                str(value)
+                for value in (
+                    isin or symbol,
+                    action_type,
+                    self.ex_date.isoformat(),
+                    self.shares_per_old_share or "",
+                    self.cash_amount or "",
+                    self.purpose.strip(),
+                    self.source.strip(),
+                )
+            )
+            object.__setattr__(self, "event_id", hashlib.sha256(identity.encode()).hexdigest())
+
+
+def _optional_date(value: str) -> date | None:
+    value = value.strip()
+    return date.fromisoformat(value) if value else None
+
+
+def _optional_decimal(value: str) -> Decimal | None:
+    value = value.strip()
+    if not value:
+        return None
+    try:
+        return Decimal(value)
+    except InvalidOperation as exc:
+        raise ValueError(f"Invalid decimal value: {value}") from exc
+
+
+def read_corporate_actions_csv(path: Path) -> list[CorporateAction]:
+    """Read the project's canonical CSV interchange format."""
+    required = {"symbol", "action_type", "ex_date", "source"}
+    actions: list[CorporateAction] = []
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        missing = required - set(reader.fieldnames or [])
+        if missing:
+            raise ValueError(f"Corporate-actions CSV missing columns: {sorted(missing)}")
+        for line_number, row in enumerate(reader, start=2):
+            try:
+                actions.append(
+                    CorporateAction(
+                        symbol=row.get("symbol", ""),
+                        isin=row.get("isin") or None,
+                        action_type=row["action_type"],
+                        ex_date=date.fromisoformat(row["ex_date"].strip()),
+                        announcement_date=_optional_date(row.get("announcement_date", "")),
+                        record_date=_optional_date(row.get("record_date", "")),
+                        shares_per_old_share=_optional_decimal(
+                            row.get("shares_per_old_share", "")
+                        ),
+                        cash_amount=_optional_decimal(row.get("cash_amount", "")),
+                        purpose=row.get("purpose", "").strip(),
+                        source=row["source"].strip(),
+                        source_url=row.get("source_url", "").strip(),
+                    )
+                )
+            except (KeyError, ValueError) as exc:
+                raise ValueError(f"Invalid corporate action at CSV line {line_number}: {exc}") from exc
+    return actions
+
+
+def build_price_adjustment_factors(
+    trading_dates: Iterable[date], actions: Iterable[CorporateAction]
+) -> dict[date, Decimal]:
+    """Return backward split/bonus factors for each date, on current share basis.
+
+    For a bar before an ex-date, multiply OHLC by the product of 1 /
+    shares_per_old_share for all subsequent split and bonus events. Dividends,
+    rights, buybacks and other actions are deliberately not auto-adjusted.
+    """
+    events = [
+        action
+        for action in actions
+        if action.action_type in {"split", "bonus"}
+    ]
+    result: dict[date, Decimal] = {}
+    for trading_date in sorted(set(trading_dates)):
+        factor = Decimal("1")
+        for action in events:
+            if trading_date < action.ex_date:
+                # __post_init__ guarantees the ratio exists and is positive.
+                factor /= action.shares_per_old_share  # type: ignore[operator]
+        result[trading_date] = factor
+    return result
