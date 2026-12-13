@@ -262,27 +262,23 @@ def _eligible_market_rows(
         "market_identity_mismatch": 0,
         "membership_not_eligible": universe.height - eligible.height,
     }
+    market_by_identity = {
+        (row["date"], row["isin"], row["series"]): row
+        for row in raw.iter_rows(named=True)
+    }
     for member in eligible.sort(["trade_date", "isin"]).iter_rows(named=True):
-        candidates = raw.filter(
-            (pl.col("date") == member["trade_date"])
-            & (pl.col("isin") == member["isin"])
-            & (pl.col("series") == member["series"])
-        )
-        if candidates.is_empty():
+        market = market_by_identity.get((member["trade_date"], member["isin"], member["series"]))
+        if market is None:
             exclusions["eligible_without_market_bar"] += 1
             continue
         expected_id = member["exchange_instrument_id"]
-        if expected_id:
-            candidates = candidates.filter(
-                pl.col("exchange_instrument_id") == expected_id
-            )
         expected_symbol = member["symbol_at_decision"]
-        if expected_symbol:
-            candidates = candidates.filter(pl.col("symbol") == expected_symbol)
-        if candidates.height != 1:
+        if (
+            (expected_id and market["exchange_instrument_id"] != expected_id)
+            or (expected_symbol and market["symbol"] != expected_symbol)
+        ):
             exclusions["market_identity_mismatch"] += 1
             continue
-        market = candidates.row(0, named=True)
         rows.append({
             "decision_date": member["decision_date"],
             "date": member["trade_date"],

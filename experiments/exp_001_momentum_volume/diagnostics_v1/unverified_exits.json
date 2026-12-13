@@ -1,0 +1,196 @@
+{
+  "rows": [
+    {
+      "date": "2026-02-06",
+      "decision": "2026-02-02",
+      "instrument_id": "11905",
+      "isin": "INE955D01029",
+      "reason": "No verified EQ-to-BE exit for ('INE955D01029', '11905', 'EQ') on 2026-02-06",
+      "symbol": "GENUSPOWER"
+    },
+    {
+      "date": "2026-02-26",
+      "decision": "2026-02-23",
+      "instrument_id": "324",
+      "isin": "INE732I01013",
+      "reason": "No verified EQ-to-BE exit for ('INE732I01013', '324', 'EQ') on 2026-02-26",
+      "symbol": "ANGELONE"
+    },
+    {
+      "date": "2026-03-25",
+      "decision": "2026-03-17",
+      "instrument_id": "14766",
+      "isin": "INE945H01013",
+      "reason": "No verified EQ-to-BE exit for ('INE945H01013', '14766', 'EQ') on 2026-03-25",
+      "symbol": "V2RETAIL"
+    },
+    {
+      "date": "2026-04-30",
+      "decision": "2026-04-27",
+      "instrument_id": "3063",
+      "isin": "INE205A01025",
+      "reason": "No verified EQ-to-BE exit for ('INE205A01025', '3063', 'EQ') on 2026-04-30",
+      "symbol": "VEDL"
+    },
+    {
+      "date": "2026-05-12",
+      "decision": "2026-05-05",
+      "instrument_id": "13197",
+      "isin": "INE246F01010",
+      "reason": "No verified EQ-to-BE exit for ('INE246F01010', '13197', 'EQ') on 2026-05-12",
+      "symbol": "GSPL"
+    },
+    {
+      "date": "2026-05-15",
+      "decision": "2026-05-12",
+      "instrument_id": "5142",
+      "isin": "INE675C01017",
+      "reason": "No verified EQ-to-BE exit for ('INE675C01017', '5142', 'EQ') on 2026-05-15",
+      "symbol": "CIGNITITEC"
+    },
+    {
+      "date": "2026-07-03",
+      "decision": "2026-06-24",
+      "instrument_id": "12847",
+      "isin": "INE506W01012",
+      "reason": "No verified EQ-to-BE exit for ('INE506W01012', '12847', 'EQ') on 2026-07-03",
+      "symbol": "KRISHANA"
+    },
+    {
+      "date": "2026-07-03",
+      "decision": "2026-06-24",
+      "instrument_id": "12686",
+      "isin": "INE900L01010",
+      "reason": "No verified EQ-to-BE exit for ('INE900L01010', '12686', 'EQ') on 2026-07-03",
+      "symbol": "MBAPL"
+    },
+    {
+      "date": "2026-07-02",
+      "decision": "2026-06-24",
+      "instrument_id": "10599",
+      "isin": "INE844O01030",
+      "reason": "No verified EQ-to-BE exit for ('INE844O01030', '10599', 'EQ') on 2026-07-02",
+      "symbol": "GUJGASLTD"
+    },
+    {
+      "date": "2026-07-17",
+      "decision": "2026-07-09",
+      "instrument_id": "1726",
+      "isin": "INE572A01036",
+      "reason": "No verified EQ-to-BE exit for ('INE572A01036', '1726', 'EQ') on 2026-07-17",
+      "symbol": "JBCHEPHARM"
+    },
+    {
+      "date": "2026-07-22",
+      "decision": "2026-07-16",
+      "instrument_id": "13081",
+      "isin": "INE256C01024",
+      "reason": "No verified EQ-to-BE exit for ('INE256C01024', '13081', 'EQ') on 2026-07-22",
+      "symbol": "TRIVENI"
+    },
+    {
+      "date": "2026-07-21",
+      "decision": "2026-07-16",
+      "instrument_id": "14385",
+      "isin": "INE063E01053",
+      "reason": "No verified EQ-to-BE exit for ('INE063E01053', '14385', 'EQ') on 2026-07-21",
+      "symbol": "POCL"
+    },
+    {
+      "date": "2026-07-31",
+      "decision": "2026-07-23",
+      "instrument_id": "12188",
+      "isin": "INE510W01014",
+      "reason": "No verified EQ-to-BE exit for ('INE510W01014', '12188', 'EQ') on 2026-07-31",
+      "symbol": "INOXGREEN"
+    },
+    {
+      "date": "2026-08-18",
+      "decision": "2026-08-13",
+      "instrument_id": "15180",
+      "isin": "INE811A01020",
+      "reason": "No verified EQ-to-BE exit for ('INE811A01020', '15180', 'EQ') on 2026-08-18",
+      "symbol": "KIRLPNU"
+    },
+    {
+      "date": "2026-08-24",
+      "decision": "2026-08-20",
+      "instrument_id": "25178",
+      "isin": "INE419M01027",
+      "reason": "No verified EQ-to-BE exit for ('INE419M01027', '25178', 'EQ') on 2026-08-24",
+      "symbol": "TDPOWERSYS"
+    },
+    {
+      "date": "2026-08-25",
+      "decision": "2026-08-20",
+      "instrument_id": "762163",
+      "isin": "INE0LZF01013",
+      "reason": "No verified EQ-to-BE exit for ('INE0LZF01013', '762163', 'EQ') on 2026-08-25",
+      "symbol": "CORDELIA"
+    },
+    {
+      "date": "2026-09-02",
+      "decision": "2026-08-27",
+      "instrument_id": "1521",
+      "isin": "INE560A01023",
+      "reason": "No verified EQ-to-BE exit for ('INE560A01023', '1521', 'EQ') on 2026-09-02",
+      "symbol": "INDIAGLYCO"
+    },
+    {
+      "date": "2026-09-07",
+      "decision": "2026-09-03",
+      "instrument_id": "1336",
+      "isin": "INE545A01024",
+      "reason": "No verified EQ-to-BE exit for ('INE545A01024', '1336', 'EQ') on 2026-09-07",
+      "symbol": "HEG"
+    },
+    {
+      "date": "2026-10-06",
+      "decision": "2026-09-25",
+      "instrument_id": "22566",
+      "isin": "INE0NLT01010",
+      "reason": "No verified EQ-to-BE exit for ('INE0NLT01010', '22566', 'EQ') on 2026-10-06",
+      "symbol": "BLSE"
+    },
+    {
+      "date": "2026-10-08",
+      "decision": "2026-10-05",
+      "instrument_id": "760594",
+      "isin": "INE24OJ01011",
+      "reason": "No verified EQ-to-BE exit for ('INE24OJ01011', '760594', 'EQ') on 2026-10-08",
+      "symbol": "BUILDPRO"
+    },
+    {
+      "date": "2026-10-13",
+      "decision": "2026-10-05",
+      "instrument_id": "16249",
+      "isin": "INE483S01020",
+      "reason": "No verified EQ-to-BE exit for ('INE483S01020', '16249', 'EQ') on 2026-10-13",
+      "symbol": "CCAVENUE"
+    },
+    {
+      "date": "2026-10-22",
+      "decision": "2026-10-19",
+      "instrument_id": "1467",
+      "isin": "INE133A01011",
+      "reason": "No verified EQ-to-BE exit for ('INE133A01011', '1467', 'EQ') on 2026-10-22",
+      "symbol": "JSWDULUX"
+    },
+    {
+      "date": "2026-11-06",
+      "decision": "2026-11-03",
+      "instrument_id": "27084",
+      "isin": "INE0CJD01029",
+      "reason": "No verified EQ-to-BE exit for ('INE0CJD01029', '27084', 'EQ') on 2026-11-06",
+      "symbol": "KMEW"
+    },
+    {
+      "date": "2026-12-10",
+      "decision": "2026-12-02",
+      "instrument_id": "18252",
+      "isin": "INE212I01016",
+      "reason": "No verified EQ-to-BE exit for ('INE212I01016', '18252', 'EQ') on 2026-12-10",
+      "symbol": "SPAL"
+    }
+  ]
+}

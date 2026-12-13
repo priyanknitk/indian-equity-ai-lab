@@ -16,7 +16,9 @@ The one-shot local-data verdict is documented in
 
 ## Current experiment
 
-**EXP-001 — Momentum + Volume** investigates whether recent price momentum, combined with unusual trading volume, is associated with subsequent 5-session relative outperformance among NSE-listed equities.
+[**EXP-001 — Momentum + Volume**](experiments/exp_001_momentum_volume/README.md)
+compares a five-session momentum-plus-volume portfolio with momentum-only and a
+Nifty 50 ETF proxy, net of transaction costs.
 
 ## Data foundation
 

@@ -1,0 +1,73 @@
+{
+  "coverage": {
+    "candidates": 38223,
+    "observed_pairs": 38199,
+    "unfilled_entries": 0,
+    "unverified_exits": 24,
+    "verified_successor_exits": 55
+  },
+  "equal_weight": {
+    "gross": {
+      "annualized_volatility": 0.1842609423476197,
+      "cagr": 0.06766876438439406,
+      "daily_hit_rate": 0.580952380952381,
+      "max_drawdown": -0.13618057487784296,
+      "sharpe_zero_rf": 0.44728168570808047,
+      "total_return": 0.05608072054333535
+    },
+    "last_mark_net": {
+      "annualized_volatility": 0.1819141138449485,
+      "cagr": -0.1439439204658779,
+      "daily_hit_rate": 0.5428571428571428,
+      "max_drawdown": -0.17618072056789214,
+      "sharpe_zero_rf": -0.7633000019367748,
+      "total_return": -0.12147960823062809
+    },
+    "net": {
+      "annualized_volatility": 0.1823924957288627,
+      "cagr": -0.17016050654913528,
+      "daily_hit_rate": 0.5333333333333333,
+      "max_drawdown": -0.19454632111954862,
+      "sharpe_zero_rf": -0.9312334143409834,
+      "total_return": -0.14395797997459614
+    }
+  },
+  "frozen_books": {
+    "momentum_only": {
+      "gross": -0.10235502795100493,
+      "net": -0.2723834455162404
+    },
+    "momentum_volume": {
+      "gross": -0.20110560708073333,
+      "net": -0.3524290742191277
+    },
+    "niftybees_proxy": {
+      "gross": -0.0031560728951027794,
+      "net": -0.008127863055227169
+    }
+  },
+  "mean_gross_quintile_returns": {
+    "q1_gross": 0.00243913690323072,
+    "q2_gross": 0.001878333097788454,
+    "q3_gross": 0.0017138184499444395,
+    "q4_gross": 0.0017893542574546136,
+    "q5_gross": 0.003181572658281189
+  },
+  "momentum_vs_equal_weight_net": {
+    "ci_95": [
+      -0.014449067544225001,
+      0.006381387656421156
+    ],
+    "compounded_relative_return": -0.15002238504347432,
+    "geometric_relative_return_per_period": -0.003862646078204059,
+    "periods": 42,
+    "relative_hit_rate": 0.35714285714285715
+  },
+  "periods": 42,
+  "rank_ic": {
+    "mean": -0.010918170533844938,
+    "median": -0.0073633862420499855,
+    "periods": 42,
+    "positive_fraction": 0.5
+  }
+}

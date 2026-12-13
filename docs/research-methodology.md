@@ -4,7 +4,8 @@
 
 Hypothesis: among the defined NSE equity universe, recent momentum combined with unusually high volume may be associated with higher subsequent relative returns over 5 sessions.
 
-This is an untested hypothesis.
+The runnable baseline, rules and reproduction commands are maintained in
+[EXP-001](../experiments/exp_001_momentum_volume/README.md).
 
 ### Timing discipline
 - Compute features only from information available by the signal timestamp.

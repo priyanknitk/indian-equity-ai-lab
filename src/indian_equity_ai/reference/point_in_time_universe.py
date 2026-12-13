@@ -200,7 +200,7 @@ def _read_market_rows(
     )
 
 
-def _row_membership(row: dict[str, object]) -> tuple[str, str]:
+def classify_mii_membership(row: dict[str, object]) -> tuple[str, str]:
     status = str(row.get("normal_market_status") or "")
     eligible = str(row.get("normal_market_eligibility") or "")
     deleted = str(row.get("deletion_flag") or "").upper()
@@ -243,76 +243,56 @@ def _status_membership(
             "status_observation_date": pl.Date,
             "source_url": pl.String,
         })
-    classified = []
+    groups = {}
     for row in status_rows.iter_rows(named=True):
-        membership, reason = _row_membership(row)
-        classified.append({
-            **row,
-            "membership_status": membership,
-            "eligibility_reason": reason,
-            "decision_date": decision_date,
-            "canonical_identity": _canonical_identity(
-                row["isin"], row["series"], row["symbol"]
-            ),
-            "exchange": row.get("exchange"),
-            "segment": row.get("segment"),
-        })
-    classified_frame = pl.DataFrame(classified)
+        membership, reason = classify_mii_membership(row)
+        key = (_canonical_identity(row["isin"], row["series"], row["symbol"]),
+               row["isin"], row["series"])
+        groups.setdefault(key, []).append((row, membership, reason))
     results = []
-    for key, group in classified_frame.group_by(
-        ["canonical_identity", "isin", "series"], maintain_order=True
-    ):
-        del key
-        eligible = group.filter(pl.col("membership_status") == "eligible")
-        conflict = group.filter(pl.col("membership_status") == "conflict")
-        if eligible.height > 0:
+    for (identity, isin, series), group in groups.items():
+        eligible = [row for row, state, _ in group if state == "eligible"]
+        conflicts = [(row, reason) for row, state, reason in group if state == "conflict"]
+        if eligible:
             candidates = eligible
             status = "eligible"
             reason = "mii_eligible_for_normal_market"
-            if candidates.select(
-                pl.struct(["symbol", "exchange_instrument_id"])
-            ).n_unique() > 1:
+            if len({(row["symbol"], row["exchange_instrument_id"]) for row in candidates}) > 1:
                 status = "conflict"
                 reason = "multiple_eligible_exchange_identities"
-        elif conflict.height > 0:
-            candidates = conflict
+        elif conflicts:
+            candidates = [row for row, _ in conflicts]
             status = "conflict"
-            reason = "|".join(sorted(set(conflict["eligibility_reason"].to_list())))
+            reason = "|".join(sorted({reason for _, reason in conflicts}))
         else:
-            candidates = group
-            statuses = set(group["membership_status"].to_list())
-            status = (
-                "unknown"
-                if "unknown" in statuses
-                else "ineligible"
-            )
-            reason = "|".join(sorted(set(group["eligibility_reason"].to_list())))
-        candidate_identities = candidates.select(
-            "symbol", "exchange_instrument_id", "instrument_name"
-        ).unique().sort("symbol", "exchange_instrument_id")
-        selected = candidate_identities.row(0, named=True) if candidate_identities.height == 1 else {
-            "symbol": "",
-            "exchange_instrument_id": "",
-            "instrument_name": "",
+            candidates = [row for row, _, _ in group]
+            status = "unknown" if any(state == "unknown" for _, state, _ in group) else "ineligible"
+            reason = "|".join(sorted({reason for _, _, reason in group}))
+        candidate_identities = {
+            (row["symbol"], row["exchange_instrument_id"], row["instrument_name"])
+            for row in candidates
         }
+        symbol, instrument, _ = (
+            next(iter(candidate_identities)) if len(candidate_identities) == 1 else ("", "", "")
+        )
         results.append({
             "decision_date": decision_date,
             "exchange": "NSE",
             "segment": "CM",
-            "canonical_identity": group["canonical_identity"][0],
-            "isin": group["isin"][0],
-            "symbol_at_decision": selected["symbol"],
+            "canonical_identity": identity,
+            "isin": isin,
+            "symbol_at_decision": symbol,
             "observed_symbols": "|".join(
-                sorted(set(group["symbol"].drop_nulls().to_list()))
+                sorted({row["symbol"] for row, _, _ in group if row["symbol"] is not None})
             ),
-            "series": group["series"][0],
-            "exchange_instrument_id": selected["exchange_instrument_id"],
+            "series": series,
+            "exchange_instrument_id": instrument,
             "membership_status": status,
             "eligibility_reason": reason,
             "identity_source": "NSE CM MII Security File",
             "status_observation_date": decision_date,
             "source_url": "|".join(
-                sorted(set(group["source_url"].drop_nulls().to_list()))
+                sorted({row["source_url"] for row, _, _ in group if row["source_url"] is not None})
             ),
         })
     return pl.DataFrame(results).sort(
@@ -369,60 +349,53 @@ def _market_evidence_for_membership(
     lookback_set = set(lookback_dates)
     decision_market = market_rows.filter(pl.col("date") == decision_date)
     lookback_market = market_rows.filter(pl.col("date").is_in(list(lookback_set)))
+    current = {}
+    liquidity = {}
+    for field in ("exchange_instrument_id", "isin", "symbol"):
+        keys = [field, "series"]
+        current[field] = {
+            (row[field], row["series"]): row
+            for row in decision_market.sort(["session_id", "source_row_number"])
+            .group_by(keys)
+            .agg(
+                pl.len().alias("row_count"),
+                pl.col("close").last(),
+                pl.col("volume", "turnover", "trades").sum(),
+            ).iter_rows(named=True)
+        }
+        liquidity[field] = {
+            (row[field], row["series"]): row
+            for row in lookback_market.group_by([*keys, "date"])
+            .agg(pl.len().alias("row_count"), pl.col("volume", "turnover").sum())
+            .sort("date")
+            .group_by(keys)
+            .agg(
+                pl.col("row_count").sum(),
+                pl.len().alias("observed_dates"),
+                pl.col("volume", "turnover").mean(),
+            ).iter_rows(named=True)
+        }
+    filters_enabled = any(value is not None for value in (
+        policy.min_price,
+        policy.min_average_volume,
+        policy.min_average_turnover,
+        policy.min_observations,
+    ))
     enriched = []
     for member in members.iter_rows(named=True):
-        identity = pl.lit(True)
         if member.get("exchange_instrument_id"):
-            identity = (
-                identity
-                & (pl.col("exchange_instrument_id") == member["exchange_instrument_id"])
-                & (pl.col("series") == member["series"])
-            )
+            field, value = "exchange_instrument_id", member["exchange_instrument_id"]
         elif member.get("isin"):
-            identity = (
-                (pl.col("isin") == member["isin"])
-                & (pl.col("series") == member["series"])
-            )
+            field, value = "isin", member["isin"]
         else:
-            identity = (
-                (pl.col("symbol") == member["symbol_at_decision"])
-                & (pl.col("series") == member["series"])
-            )
-        day_rows = decision_market.filter(identity).sort(
-            ["session_id", "source_row_number"]
-        )
-        market_available = day_rows.height > 0
-        market_row_count = day_rows.height
-        final_row = day_rows.tail(1).row(0, named=True) if market_available else None
-        lookback = lookback_market.filter(identity)
-        lookback_rows = lookback.height
-        lookback_observation_dates = (
-            int(lookback["date"].n_unique()) if lookback_rows else 0
-        )
-        daily_liquidity = (
-            lookback.group_by("date").agg(
-                pl.col("volume").sum().alias("volume"),
-                pl.col("turnover").sum().alias("turnover"),
-            )
-            if lookback_rows
-            else pl.DataFrame()
-        )
-        average_volume = (
-            float(daily_liquidity["volume"].mean())
-            if not daily_liquidity.is_empty()
-            else None
-        )
-        average_turnover = (
-            float(daily_liquidity["turnover"].mean())
-            if not daily_liquidity.is_empty()
-            else None
-        )
-        filters_enabled = any(value is not None for value in (
-            policy.min_price,
-            policy.min_average_volume,
-            policy.min_average_turnover,
-            policy.min_observations,
-        ))
+            field, value = "symbol", member["symbol_at_decision"]
+        key = (value, member["series"])
+        final_row = current[field].get(key) if value is not None else None
+        market_available = final_row is not None
+        stats = liquidity[field].get(key, {}) if value is not None else {}
+        lookback_observation_dates = stats.get("observed_dates", 0)
+        average_volume = stats.get("volume")
+        average_turnover = stats.get("turnover")
         if member["membership_status"] != "eligible":
             tradability_status = "not_evaluated"
             tradability_reason = "base_membership_not_eligible"
@@ -459,21 +432,15 @@ def _market_evidence_for_membership(
             "trade_date": trade_date,
             "market_data_available": market_available,
             "market_observation_date": decision_date if market_available else None,
-            "market_row_count": market_row_count,
+            "market_row_count": final_row["row_count"] if final_row else 0,
             "market_close": final_row.get("close") if final_row else None,
-            "market_volume": (
-                int(day_rows["volume"].sum()) if market_available else None
-            ),
-            "market_turnover": (
-                float(day_rows["turnover"].sum()) if market_available else None
-            ),
-            "market_trades": (
-                int(day_rows["trades"].sum()) if market_available else None
-            ),
+            "market_volume": final_row["volume"] if final_row else None,
+            "market_turnover": final_row["turnover"] if final_row else None,
+            "market_trades": final_row["trades"] if final_row else None,
             "tradability_status": tradability_status,
             "tradability_reason": tradability_reason,
             "liquidity_lookback_sessions": len(lookback_dates),
-            "liquidity_market_rows": lookback_rows,
+            "liquidity_market_rows": stats.get("row_count", 0),
             "liquidity_observed_dates": lookback_observation_dates,
             "average_volume": average_volume,
             "average_turnover": average_turnover,
@@ -643,6 +610,9 @@ def build_point_in_time_universe(
         "membership_status_counts": dict(sorted(membership_counts.items())),
         "tradability_status_counts": dict(sorted(tradability_counts.items())),
         "output_paths": [str(path) for path in paths],
+        "output_sha256": {
+            path.relative_to(output_dir).as_posix(): _sha256(path) for path in paths
+        },
         "policy": {
             "series": list(policy.series),
             "exact_mii_snapshot_required_for_eligible": True,
