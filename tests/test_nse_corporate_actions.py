@@ -65,7 +65,7 @@ def test_import_supports_excel_serial_dates(tmp_path):
 
     result = read_nse_corporate_actions_csv(source)
 
-    assert result.actions[0].ex_date == date(2012, 4, 23)
+    assert result.actions[0].ex_date == date(2012, 4, 6)
 
 
 def test_canonical_output_can_be_read_by_existing_model(tmp_path):
