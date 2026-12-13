@@ -29,7 +29,7 @@ uv run ieal import-nse-security-master \
   --input NSE_CM_security_11122026.csv.gz \
   --date 2026-12-11 \
   --identity-output data/reference/nse_mii_identity_observations.csv \
-  --status-output data/reference/security_status_observations.csv
+  --status-output data/reference/nse_mii_security_status_observations.csv
 ```
 
 NSE began daily website dissemination on 2024-02-05. The `--date` is explicit
@@ -202,7 +202,7 @@ After importing snapshots, run an exact ex-date coverage audit:
 ```bash
 uv run ieal audit-nse-mii-coverage \
   --actions data/reference/corporate_actions.csv \
-  --identities data/reference/identity_observations.csv \
+  --identities data/reference/nse_mii_identity_observations.csv \
   --output-dir data/nse_mii_coverage
 ```
 
