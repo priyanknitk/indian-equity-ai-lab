@@ -248,7 +248,14 @@ def build_corporate_action_adjustment_audit(
                 & (pl.col("series") == series)
             )
             if isin:
-                ex_day = ex_day.filter(pl.col("isin") == isin)
+                exact_ex_day = ex_day.filter(pl.col("isin") == isin)
+                if exact_ex_day.is_empty():
+                    # Preserve the existing null-ISIN fallback for exact
+                    # symbol+series rows; the selector separately blocks it
+                    # when conflicting non-null ISINs exist.
+                    ex_day = ex_day.filter(pl.col("isin").is_null())
+                else:
+                    ex_day = exact_ex_day
             if ex_day.height > 1:
                 row["audit_status"] = "ambiguous_market_rows"
                 row["interpretation"] = "Multiple exact ex-date identity rows exist; no arbitrary row was selected."
