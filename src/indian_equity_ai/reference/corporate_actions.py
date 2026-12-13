@@ -45,9 +45,9 @@ class CorporateAction:
         if action_type in {"split", "bonus"} and (
             self.shares_per_old_share is None or self.shares_per_old_share <= 0
         ):
-                raise ValueError(
-                    f"{action_type} requires a positive shares_per_old_share ratio"
-                )
+            raise ValueError(
+                f"{action_type} requires a positive shares_per_old_share ratio"
+            )
         if self.cash_amount is not None and self.cash_amount < 0:
             raise ValueError("cash_amount cannot be negative")
         object.__setattr__(self, "symbol", symbol)
