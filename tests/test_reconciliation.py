@@ -21,7 +21,7 @@ def _bars(rows):
     )
 
 
-def test_reconciliation_finds_missing_rows_mismatches_and_freshness(tmp_path):
+def test_reconciliation_separates_universe_coverage_from_shared_symbol_quality(tmp_path):
     left_dir = tmp_path / "provider=tejhq" / "interval=1d"
     right_dir = tmp_path / "provider=nse_bhavcopy" / "interval=1d"
     left_dir.mkdir(parents=True)
@@ -52,15 +52,28 @@ def test_reconciliation_finds_missing_rows_mismatches_and_freshness(tmp_path):
         "start": "2026-12-09",
         "end": "2026-12-12",
     }
-    assert summary["compared_rows"] == 5
+    assert summary["comparison_scope"] == "shared_symbols_only"
+    assert summary["compared_symbols"] == 1
+    assert summary["compared_rows"] == 4
     assert summary["matching_rows"] == 2
     assert summary["issue_counts"] == {
         "missing_left": 1,
-        "missing_right": 1,
+        "missing_right": 0,
         "value_mismatch": 1,
+    }
+    assert summary["coverage"] == {
+        "left_symbols": 2,
+        "right_symbols": 1,
+        "common_symbols": 1,
+        "left_only_symbols": 1,
+        "right_only_symbols": 0,
+        "left_rows_in_window": 4,
+        "right_rows_in_window": 4,
+        "left_only_symbol_rows": 1,
+        "right_only_symbol_rows": 0,
     }
     assert summary["freshness"]["tejhq"]["stale"] is False
     assert summary["freshness"]["nse_bhavcopy"]["stale"] is False
-    assert issues.height == 3
+    assert issues.height == 2
     assert (tmp_path / "reports" / "summary.json").exists()
     assert (tmp_path / "reports" / "issues.parquet").exists()
