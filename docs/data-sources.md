@@ -106,3 +106,8 @@ The report includes:
 The command writes `data/reconciliation/summary.json` (schema version 2) and `data/reconciliation/issues.parquet`. If there are no shared symbols in the selected window, reconciliation stops with a clear error rather than reporting an empty comparison as a pass.
 
 A missing bar can reflect a holiday, suspension, source gap, or series change; investigate before treating it as a bad record. The freshness threshold is calendar-day based, so adjust it around long exchange holidays. This comparison checks the two ingestion paths, not independent data sources: TejHQ is also derived from exchange Bhavcopy.
+
+
+## Corporate actions and security identity
+
+See [Corporate actions and adjusted prices](corporate-actions.md) for the normalized event contract, NSE source, and explicit adjustment policy. Raw OHLCV remains unchanged; split/bonus-adjusted prices are derived separately. Symbol-to-ISIN mappings must be date-aware and source-backed; do not infer effective intervals from first/last observations.

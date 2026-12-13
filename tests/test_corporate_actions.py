@@ -1,0 +1,87 @@
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from indian_equity_ai.reference.corporate_actions import (
+    CorporateAction,
+    build_price_adjustment_factors,
+    read_corporate_actions_csv,
+)
+
+
+def action(action_type: str, ex_date: date, ratio: str | None = None) -> CorporateAction:
+    return CorporateAction(
+        symbol="RELIANCE",
+        action_type=action_type,
+        ex_date=ex_date,
+        source="NSE export",
+        shares_per_old_share=Decimal(ratio) if ratio else None,
+    )
+
+
+def test_bonus_adjustment_applies_only_before_ex_date():
+    event = action("bonus", date(2024, 9, 26), "2")
+    factors = build_price_adjustment_factors(
+        [date(2024, 9, 25), date(2024, 9, 26), date(2024, 9, 27)], [event]
+    )
+    assert factors[date(2024, 9, 25)] == Decimal("0.5")
+    assert factors[date(2024, 9, 26)] == Decimal(1)
+    assert factors[date(2024, 9, 27)] == Decimal(1)
+
+
+def test_multiple_share_count_events_compound():
+    events = [
+        action("bonus", date(2024, 6, 1), "2"),
+        action("split", date(2024, 9, 1), "5"),
+    ]
+    factors = build_price_adjustment_factors(
+        [date(2024, 1, 1), date(2024, 7, 1), date(2024, 9, 2)], events
+    )
+    assert factors[date(2024, 1, 1)] == Decimal("0.1")
+    assert factors[date(2024, 7, 1)] == Decimal("0.2")
+
+
+def test_dividend_is_not_silently_price_adjusted():
+    event = CorporateAction(
+        symbol="RELIANCE", action_type="dividend", ex_date=date(2024, 9, 1),
+        source="NSE export", cash_amount=Decimal(10),
+    )
+    assert build_price_adjustment_factors([date(2024, 1, 1)], [event])[date(2024, 1, 1)] == 1
+
+
+def test_split_requires_positive_share_ratio():
+    with pytest.raises(ValueError, match="requires a positive"):
+        action("split", date(2024, 1, 1))
+
+
+def test_csv_import_requires_provenance_and_parses_dates(tmp_path):
+    path = tmp_path / "actions.csv"
+    path.write_text(
+        "symbol,isin,action_type,ex_date,announcement_date,record_date,"
+        "shares_per_old_share,cash_amount,purpose,source,source_url\n"
+        "RELIANCE,INE002A01018,bonus,2024-09-26,2024-08-29,,2,,,NSE,https://nseindia.com\n",
+        encoding="utf-8",
+    )
+    events = read_corporate_actions_csv(path)
+    assert len(events) == 1
+    assert events[0].isin == "INE002A01018"
+    assert events[0].ex_date == date(2024, 9, 26)
+    assert events[0].shares_per_old_share == Decimal(2)
+    assert events[0].event_id
+
+
+def test_future_actions_are_not_applied_before_the_as_of_date():
+    event = action("bonus", date(2025, 1, 1), "2")
+    factors = build_price_adjustment_factors(
+        [date(2024, 12, 30), date(2024, 12, 31)], [event]
+    )
+    assert all(factor == Decimal(1) for factor in factors.values())
+
+
+def test_adjustment_as_of_date_can_be_explicitly_selected():
+    event = action("bonus", date(2024, 9, 26), "2")
+    factors = build_price_adjustment_factors(
+        [date(2024, 9, 20)], [event], as_of_date=date(2024, 9, 26)
+    )
+    assert factors[date(2024, 9, 20)] == Decimal("0.5")
