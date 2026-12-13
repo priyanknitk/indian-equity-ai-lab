@@ -51,11 +51,13 @@ Import a published NSE Bhavcopy for a specific trading date (after the exchange 
 uv run ieal ingest-nse-bhavcopy --date 2026-12-11
 ```
 
-For a multi-session comparison, import a date range (weekends are skipped and missing Bhavcopy files are treated as holidays/not-yet-published):
+For a multi-session comparison, import a date range:
 
 ```bash
 uv run ieal ingest-nse-range --start 2026-11-01 --end 2026-12-11
 ```
+
+The range importer checks weekdays and explicitly configured exceptional weekend sessions. Weekday holidays and dates without a published Bhavcopy are treated as no-file dates. Exceptional weekend sessions must be added to `src/indian_equity_ai/ingestion/nse_calendar.py` from NSE's published trading calendar. The calendar deliberately does not assume that every weekend is closed.
 
 TejHQ files are stored under `data/raw/provider=tejhq/interval=1d/`; direct exchange files are stored under `data/raw/provider=nse_bhavcopy/interval=1d/`. The same canonical OHLCV schema and JSON provenance manifests are used for both.
 
