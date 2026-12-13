@@ -26,7 +26,7 @@ def test_bonus_adjustment_applies_only_before_ex_date():
         [date(2024, 9, 25), date(2024, 9, 26), date(2024, 9, 27)], [event]
     )
     assert factors[date(2024, 9, 25)] == Decimal("0.5")
-    assert factors[date(2024, 9, 26)] == Decimal("1")
+    assert factors[date(2024, 9, 26)] == Decimal(1)
     assert factors[date(2024, 9, 27)] == Decimal("1")
 
 
@@ -43,7 +43,7 @@ def test_multiple_share_count_events_compound():
 def test_dividend_is_not_silently_price_adjusted():
     event = CorporateAction(
         symbol="RELIANCE", action_type="dividend", ex_date=date(2024, 9, 1),
-        source="NSE export", cash_amount=Decimal("10"),
+        source="NSE export", cash_amount=Decimal(10),
     )
     assert build_price_adjustment_factors([date(2024, 1, 1)], [event])[date(2024, 1, 1)] == 1
 
@@ -65,5 +65,5 @@ def test_csv_import_requires_provenance_and_parses_dates(tmp_path):
     assert len(events) == 1
     assert events[0].isin == "INE002A01018"
     assert events[0].ex_date == date(2024, 9, 26)
-    assert events[0].shares_per_old_share == Decimal("2")
+    assert events[0].shares_per_old_share == Decimal(2)
     assert events[0].event_id
