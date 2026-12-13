@@ -31,7 +31,7 @@ def test_imports_nse_equity_export_and_classifies_purpose(tmp_path):
     assert [event.action_type for event in result.actions] == [
         "bonus", "split", "dividend"
     ]
-    assert result.actions[0].shares_per_old_share == Decimal("1.4")
+    assert result.actions[0].shares_per_old_share == Decimal(14) / Decimal(10)
     assert result.actions[1].shares_per_old_share == Decimal(10)
     assert result.actions[2].cash_amount == Decimal(4)
     assert "BONUS 2:5" == result.actions[0].purpose
@@ -89,8 +89,8 @@ def test_canonical_output_can_be_read_by_existing_model(tmp_path):
 def test_event_id_is_stable_across_download_dates(tmp_path):
     source = tmp_path / "nse.csv"
     source.write_text(
-        "Symbol,Purpose,Ex-Date,Record Date\\n"
-        "ABC,BONUS 1:1,01-Jan-2025,01-Jan-2025\\n",
+        "Symbol,Purpose,Ex-Date,Record Date\n"
+        "ABC,BONUS 1:1,01-Jan-2025,01-Jan-2025\n",
         encoding="utf-8",
     )
     first = read_nse_corporate_actions_csv(source, retrieved_on=date(2025, 1, 2))
