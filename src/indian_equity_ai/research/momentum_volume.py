@@ -131,7 +131,10 @@ def rank(
 ) -> dict[str, list[Signal]]:
     """Rank using only the contiguous history through the decision close."""
     eligible = eligible_history(
-        history, members, lookback=protocol.lookback, volume_sessions=protocol.volume_sessions,
+        history,
+        members,
+        lookback=protocol.lookback,
+        volume_sessions=protocol.volume_sessions,
         min_average_turnover_inr=protocol.min_average_turnover_inr,
     )
     features = {}
@@ -241,11 +244,17 @@ def trade(
     *,
     require_entry: bool = False,
     successors: dict[tuple[date, Identity], SuccessorExit] | None = None,
+    mark_recoveries: dict[tuple[date, Identity], float] | None = None,
+    blocked_entries: set[tuple[date, Identity]] | None = None,
 ) -> Ledger:
     """Buy equal budget slots and sell at the final open or a verified successor open."""
     rate = bps / 10_000
     entries = bars[dates[0]]
-    fills = [identity in entries for identity in picks]
+    fills = [
+        identity in entries
+        and (blocked_entries is None or (dates[0], identity) not in blocked_entries)
+        for identity in picks
+    ]
     if require_entry and not all(fills):
         raise ExperimentError(f"Benchmark required at the open on {dates[0]}")
     weights = {
@@ -262,6 +271,11 @@ def trade(
     for day in dates[1:]:
         marks = []
         for identity, size in list(weights.items()):
+            recovery = mark_recoveries.get((day, identity)) if mark_recoveries else None
+            if recovery is not None:
+                cash += size * recovery
+                del weights[identity]
+                continue
             successor = successors.get((day, identity)) if successors else None
             observed = bars[day].get(identity)
             if successor is not None:
@@ -310,8 +324,11 @@ def confidence(
     strategy: list[float], benchmark: list[float], protocol: Protocol
 ) -> dict[str, object]:
     return paired_confidence(
-        strategy, benchmark, min_periods=protocol.bootstrap_min_periods,
-        block_periods=protocol.bootstrap_block_periods, samples=protocol.bootstrap_samples,
+        strategy,
+        benchmark,
+        min_periods=protocol.bootstrap_min_periods,
+        block_periods=protocol.bootstrap_block_periods,
+        samples=protocol.bootstrap_samples,
         seed=protocol.bootstrap_seed,
     )
 

@@ -53,13 +53,17 @@ class Holdout(NamedTuple):
     sessions: list[date]  # Panel decision dates plus the terminal open.
 
     @property
+    def blocks(self) -> int:
+        return (len(self.opens) - 1) // LONG
+
+    @property
     def opens(self) -> list[date]:
         return self.sessions[LOOKBACK + 2 :]
 
     @property
     def decisions(self) -> range:
         # Indices in load_bars' calendar, which omits the first panel decision.
-        return range(LOOKBACK, LOOKBACK + LONG * BLOCKS, SHORT)
+        return range(LOOKBACK, LOOKBACK + LONG * self.blocks, SHORT)
 
 
 def schedule(calendar: list[date]) -> Holdout:
@@ -129,21 +133,36 @@ def evaluate(
     plans: list[Holding],
     bars: dict[date, dict[Identity, Bar]],
     successors: dict[tuple[date, Identity], SuccessorExit],
+    *,
+    cost_bps: int = COST_BPS,
+    mark_recoveries: dict[tuple[date, Identity], float] | None = None,
+    blocked_entries: set[tuple[date, Identity]] | None = None,
 ) -> tuple[dict, list[dict], list[dict], list[dict]]:
     opens = holdout.opens
+    blocks_count = holdout.blocks
     by_book = {book: [p for p in plans if p.book == book] for book in (LONG_BOOK, SHORT_BOOK)}
     for book, width in ((LONG_BOOK, LONG), (SHORT_BOOK, SHORT)):
-        if [p.opens for p in by_book[book]] != [
-            opens[i : i + width + 1] for i in range(0, LONG * BLOCKS, width)
-        ] or len(opens) != LONG * BLOCKS + 1:
+        if (
+            [p.opens for p in by_book[book]]
+            != [opens[i : i + width + 1] for i in range(0, LONG * blocks_count, width)]
+            or len(opens) != LONG * blocks_count + 1
+            or blocks_count < 1
+        ):
             raise ExperimentError("Incomplete or misaligned EXP-002 comparison schedule")
 
-    proxy = trade(opens, bars, [PROXY], 1, COST_BPS, require_entry=True)
+    proxy = trade(opens, bars, [PROXY], 1, cost_bps, require_entry=True)
     returns: dict[str, list[float]] = {book: [] for book in by_book}
     periods, orders = [], []
     for plan in plans:
         ledger = trade(
-            plan.opens, bars, list(plan.picks), len(plan.picks), COST_BPS, successors=successors
+            plan.opens,
+            bars,
+            list(plan.picks),
+            len(plan.picks),
+            cost_bps,
+            successors=successors,
+            mark_recoveries=mark_recoveries,
+            blocked_entries=blocked_entries,
         )
         net = compounded(ledger.returns)
         returns[plan.book].append(net)
@@ -192,7 +211,7 @@ def evaluate(
             SHORT_BOOK: compounded(returns[SHORT_BOOK][i * SUBPERIODS : (i + 1) * SUBPERIODS]),
             BENCHMARK: compounded(proxy.returns[i * LONG : (i + 1) * LONG]),
         }
-        for i in range(BLOCKS)
+        for i in range(blocks_count)
     ]
     series = {book: [row[book] for row in blocks] for book in (LONG_BOOK, SHORT_BOOK, BENCHMARK)}
     if any(not math.isfinite(r) or r <= -1 for values in series.values() for r in values):
@@ -202,7 +221,7 @@ def evaluate(
     comparison = paired_confidence(
         series[LONG_BOOK],
         series[SHORT_BOOK],
-        min_periods=BLOCKS,
+        min_periods=blocks_count,
         block_periods=BOOTSTRAP_WIDTH,
         samples=BOOTSTRAP_SAMPLES,
         seed=BOOTSTRAP_SEED,
@@ -210,7 +229,7 @@ def evaluate(
     ci = comparison["ci_95"]
     return (
         {
-            "blocks": BLOCKS,
+            "blocks": blocks_count,
             "entry_open": opens[0],
             "exit_open": opens[-1],
             "compounded_net_returns": totals,

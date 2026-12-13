@@ -1,0 +1,83 @@
+{
+  "confirmed_split_bonus": 101,
+  "coverage": {
+    "equal_weight_20": {
+      "slots": 12940,
+      "successors": 86,
+      "unfilled": 2,
+      "unverified": 77
+    },
+    "equal_weight_5": {
+      "slots": 51521,
+      "successors": 102,
+      "unfilled": 8,
+      "unverified": 81
+    }
+  },
+  "gate": "PASS",
+  "scenarios": {
+    "0 bps, zero recovery": {
+      "blocks": 16,
+      "compounded_net_excess_vs_niftybees": -0.19844643746612867,
+      "compounded_net_returns": {
+        "equal_weight_20": -0.10559325187055879,
+        "equal_weight_5": -0.10282697770291216,
+        "niftybees_proxy": 0.09285318559556988
+      },
+      "entry_open": "2024-08-08",
+      "exit_open": "2025-11-21",
+      "paired_20_vs_5": {
+        "ci_95": [
+          -0.0010380832488121655,
+          0.000500622277089981
+        ],
+        "compounded_relative_return": -0.0030833229476335553,
+        "geometric_relative_return_per_period": -0.00019298676199688012,
+        "periods": 16,
+        "relative_hit_rate": 0.4375
+      }
+    },
+    "25 bps, last-open recovery": {
+      "blocks": 16,
+      "compounded_net_excess_vs_niftybees": -0.17891118861086897,
+      "compounded_net_returns": {
+        "equal_weight_20": -0.09150864234495115,
+        "equal_weight_5": -0.28032116967207144,
+        "niftybees_proxy": 0.08740254626591781
+      },
+      "entry_open": "2024-08-08",
+      "exit_open": "2025-11-21",
+      "paired_20_vs_5": {
+        "ci_95": [
+          0.01379647862584384,
+          0.015360601479011606
+        ],
+        "compounded_relative_return": 0.2623566504534893,
+        "geometric_relative_return_per_period": 0.014667802474021425,
+        "periods": 16,
+        "relative_hit_rate": 1
+      }
+    },
+    "25 bps, zero recovery": {
+      "blocks": 16,
+      "compounded_net_excess_vs_niftybees": -0.2617513144406862,
+      "compounded_net_returns": {
+        "equal_weight_20": -0.1743487681747684,
+        "equal_weight_5": -0.34848814601940725,
+        "niftybees_proxy": 0.08740254626591781
+      },
+      "entry_open": "2024-08-08",
+      "exit_open": "2025-11-21",
+      "paired_20_vs_5": {
+        "ci_95": [
+          0.014058934059672118,
+          0.015618288964385774
+        ],
+        "compounded_relative_return": 0.26728504904505673,
+        "geometric_relative_return_per_period": 0.014914937407323952,
+        "periods": 16,
+        "relative_hit_rate": 1
+      }
+    }
+  }
+}

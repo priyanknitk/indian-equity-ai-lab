@@ -145,6 +145,24 @@ def test_exact_date_mii_evidence_creates_eligible_member_for_next_session(tmp_pa
     assert row["market_data_available"] is True
 
 
+def test_sparse_market_evidence_preserves_nullable_numeric_columns(tmp_path):
+    day = date(2026, 1, 1)
+    result = _build(
+        tmp_path,
+        [{"observation_date": str(day)}],
+        [
+            (day, [_market_row(day, symbol="DEF", isin="INE000B01000", instrument_id="2001")]),
+            (date(2026, 1, 2), [_market_row(date(2026, 1, 2))]),
+        ],
+        day,
+        day,
+    )
+    frame = result.rows[0]
+    assert frame["market_volume"].dtype == pl.Int64
+    assert frame["market_turnover"].dtype == pl.Float64
+    assert frame["market_volume"].item() is None
+
+
 def test_missing_exact_mii_snapshot_is_unknown_not_eligible(tmp_path):
     result = _build(
         tmp_path,
