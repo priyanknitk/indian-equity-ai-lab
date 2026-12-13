@@ -184,3 +184,14 @@ def test_mii_coverage_reports_conflicting_exact_date_rows():
     assert summary["coverage_status_counts"] == {
         "conflicting_mii_identity_observations": 1
     }
+
+
+def test_current_mii_snapshot_does_not_cover_historical_action_date():
+    rows, summary = build_nse_mii_corporate_action_coverage(
+        [_action(date(2025, 9, 22))],
+        [_observation(date(2026, 12, 11))],
+    )
+
+    assert rows[0]["coverage_status"] == "no_mii_snapshot_on_ex_date"
+    assert summary["exact_symbol_series_matches"] == 0
+    assert summary["corporate_action_ex_date_coverage_ratio"] == 0.0
