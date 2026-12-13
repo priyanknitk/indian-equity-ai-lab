@@ -1,7 +1,7 @@
 """Historical daily OHLCV adapter for the public TejHQ Hugging Face dataset."""
 
 from datetime import date
-from io import BytesIO
+from pathlib import Path
 
 import httpx
 import polars as pl
@@ -16,8 +16,11 @@ class TejHQHistoricalProvider(HistoricalDataProvider):
 
     name = "tejhq"
 
-    def __init__(self, timeout: float = 60.0) -> None:
+    def __init__(
+        self, timeout: float = 60.0, cache_dir: Path = Path("data/cache/tejhq")
+    ) -> None:
         self.timeout = timeout
+        self.cache_dir = cache_dir
 
     def fetch_daily(
         self,
@@ -33,22 +36,24 @@ class TejHQHistoricalProvider(HistoricalDataProvider):
         frames: list[pl.DataFrame] = []
         with httpx.Client(timeout=self.timeout, follow_redirects=True) as client:
             for year in range(start.year, end.year + 1):
-                url = f"{BASE_URL}/nse/year={year}/nse_{year}.parquet"
-                response = client.get(url)
-                if response.status_code == 404:
+                parquet_path = self._year_file(year, client)
+                if parquet_path is None:
                     continue
-                response.raise_for_status()
-                yearly = pl.read_parquet(BytesIO(response.content))
-                required = {"date", "symbol", "open", "high", "low", "close", "volume"}
-                missing = required - set(yearly.columns)
+                lazy = pl.scan_parquet(parquet_path)
+                required = {
+                    "date", "symbol", "series", "open", "high", "low", "close", "volume"
+                }
+                missing = required - set(lazy.collect_schema().names())
                 if missing:
                     raise ValueError(f"TejHQ dataset missing columns: {sorted(missing)}")
-                selected = yearly.filter(
+                selected = lazy.filter(
                     (pl.col("symbol") == symbol.upper())
                     & (pl.col("date") >= start)
                     & (pl.col("date") <= end)
                     & (pl.col("series") == "EQ")
-                ).select("date", "symbol", "open", "high", "low", "close", "volume")
+                ).select(
+                    "date", "symbol", "open", "high", "low", "close", "volume"
+                ).collect()
                 if not selected.is_empty():
                     frames.append(selected)
 
@@ -61,3 +66,21 @@ class TejHQHistoricalProvider(HistoricalDataProvider):
                 }
             )
         return pl.concat(frames).sort("date")
+
+    def _year_file(self, year: int, client: httpx.Client) -> Path | None:
+        """Download each annual rollup once and reuse it across symbol requests."""
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        path = self.cache_dir / f"nse_{year}.parquet"
+        if path.exists():
+            return path
+
+        url = f"{BASE_URL}/nse/year={year}/nse_{year}.parquet"
+        response = client.get(url)
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+
+        temporary = path.with_suffix(".parquet.tmp")
+        temporary.write_bytes(response.content)
+        temporary.replace(path)
+        return path
