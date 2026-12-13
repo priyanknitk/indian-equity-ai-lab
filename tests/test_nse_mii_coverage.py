@@ -82,6 +82,8 @@ def test_mii_manifest_requires_explicit_dates_and_resolves_relative_paths(tmp_pa
 
 
 def test_mii_manifest_rejects_duplicate_dates_and_missing_files(tmp_path):
+    (tmp_path / "one.csv").write_text("placeholder", encoding="utf-8")
+    (tmp_path / "two.csv").write_text("placeholder", encoding="utf-8")
     manifest = tmp_path / "manifest.csv"
     manifest.write_text(
         "file_path,observation_date\n"
@@ -205,7 +207,7 @@ def test_mii_import_and_coverage_summaries_are_written_as_json_and_csv(tmp_path)
     _mii_file(tmp_path / "mii.csv")
     manifest = tmp_path / "manifest.csv"
     manifest.write_text(
-        "file_path,observation_date\\nmii.csv,2024-02-05\\n",
+        "file_path,observation_date\nmii.csv,2024-02-05\n",
         encoding="utf-8",
     )
     imported = import_nse_mii_snapshot_manifest(manifest)
