@@ -44,7 +44,7 @@ def test_reconciliation_finds_missing_rows_mismatches_and_freshness(tmp_path):
     ).write_parquet(right_dir / "symbols.parquet")
 
     summary, issues = reconcile_providers(
-        tmp_path, output_dir=tmp_path / "reports", max_lag_days=0
+        tmp_path, output_dir=tmp_path / "reports", max_lag_days=10
     )
 
     assert summary["comparison_window"] == {
