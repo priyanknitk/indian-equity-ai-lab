@@ -2,7 +2,8 @@
 
 import csv
 import os
-from datetime import date
+import time
+from datetime import date, timedelta
 from pathlib import Path
 
 import typer
@@ -90,6 +91,52 @@ def ingest_nse(
         )
         count += 1
     print(f"[bold green]Imported:[/bold green] {count} NSE EQ symbols for {day}")
+
+
+@app.command("ingest-nse-range")
+def ingest_nse_range(
+    start: str = typer.Option(..., help="Start date inclusive (YYYY-MM-DD)"),
+    end: str = typer.Option(..., help="End date inclusive (YYYY-MM-DD)"),
+    data_dir: Path = DATA_DIR_OPTION,
+    sleep_seconds: float = typer.Option(1.0, help="Pause between weekday requests"),
+) -> None:
+    """Import official NSE Bhavcopies over a date range, skipping weekends and holidays."""
+    first, last = date.fromisoformat(start), date.fromisoformat(end)
+    cutover = date(2024, 7, 8)
+    if first > last:
+        raise typer.BadParameter("start must be on or before end")
+    if first < cutover:
+        raise typer.BadParameter("Direct NSE CM-UDiFF imports start on 2024-07-08")
+    if sleep_seconds < 0:
+        raise typer.BadParameter("sleep-seconds must be non-negative")
+
+    current = first
+    imported_sessions = 0
+    imported_rows = 0
+    while current <= last:
+        if current.weekday() < 5:
+            try:
+                frame = fetch_nse_bhavcopy(current)
+            except FileNotFoundError:
+                print(f"[yellow]No Bhavcopy[/yellow] {current} (holiday or not published)")
+            else:
+                for symbol, group in frame.partition_by("symbol", as_dict=True).items():
+                    symbol_name = symbol[0] if isinstance(symbol, tuple) else symbol
+                    write_symbol_dataset(
+                        group, data_dir, "nse_bhavcopy", str(symbol_name),
+                        current.isoformat(), current.isoformat(),
+                    )
+                imported_sessions += 1
+                imported_rows += frame.height
+                print(f"[green]OK[/green] {current}: {frame.height} EQ rows")
+            if current < last and sleep_seconds:
+                time.sleep(sleep_seconds)
+        current += timedelta(days=1)
+
+    print(
+        f"[bold green]Imported {imported_sessions} sessions / "
+        f"{imported_rows} rows[/bold green] from {first} through {last}"
+    )
 
 
 @app.command("reconcile")
