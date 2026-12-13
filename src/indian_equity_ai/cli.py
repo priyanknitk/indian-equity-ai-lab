@@ -1195,6 +1195,31 @@ def run_exp_001_command(
     print(f"EXP-001: {result['holding_periods']} periods; report: {output_dir / 'report.md'}")
 
 
+@app.command("run-exp-002")
+def run_exp_002_command(
+    expected_sessions: Annotated[Path, typer.Option(help="Independent NSE CM session calendar")],
+    panel_dir: Annotated[Path, typer.Option()] = Path("data/research_inputs/exp_002"),
+    output_dir: Annotated[Path, typer.Option()] = Path("data/experiments/exp_002_v1"),
+    status_file: Path = POINT_IN_TIME_STATUS_INPUT_OPTION,
+    actions_file: Path = ADJUSTED_RETURN_ACTIONS_OPTION,
+    resolutions_file: Path = ADJUSTED_RETURN_RESOLUTIONS_OPTION,
+    data_dir: Path = POINT_IN_TIME_DATA_DIR_OPTION,
+    archive_dir: Path = NSE_CM_ARCHIVE_DIR_OPTION,
+) -> None:
+    """Run the fixed, full EXP-002 holdout under a fresh integrity gate."""
+    from indian_equity_ai.research.experiment_002 import run_experiment
+
+    try:
+        result = run_experiment(
+            expected_sessions, panel_dir, output_dir, data_dir=data_dir, archive_dir=archive_dir,
+            status_path=status_file, actions_path=actions_file, resolutions_path=resolutions_file,
+        )
+    except (OSError, ValueError, KeyError, TypeError, PolarsError) as exc:
+        typer.echo(f"EXP-002 aborted: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    print(f"EXP-002: {result['blocks']} blocks; report: {output_dir / 'report.md'}")
+
+
 @app.command("verify-research-integrity")
 def verify_research_integrity_command(
     start: str = typer.Option(

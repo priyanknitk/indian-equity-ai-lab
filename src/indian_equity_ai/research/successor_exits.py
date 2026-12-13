@@ -42,6 +42,20 @@ def load_successor_exits(
                     if identity not in bars[day]:
                         missing.add((as_of, day, identity, period.members[identity]))
                         break
+    return verify_successor_exits(
+        missing, bars, data_dir, status_path, actions_path, unresolved=unresolved
+    )
+
+
+def verify_successor_exits(
+    missing: set[tuple[date, date, Identity, str]],
+    bars: dict[date, dict[Identity, Bar]],
+    data_dir: Path,
+    status_path: Path,
+    actions_path: Path,
+    *,
+    unresolved: dict[tuple[date, Identity], str] | None = None,
+) -> dict[tuple[date, Identity], SuccessorExit]:
     if not missing:
         return {}
     status = (

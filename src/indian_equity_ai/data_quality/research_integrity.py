@@ -3,7 +3,6 @@
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -48,7 +47,9 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _command_check(name: str, command: list[str], timeout: int = 600) -> GateCheck:
+def _command_check(
+    name: str, command: list[str], timeout: int = 600, *, env: dict[str, str] | None = None
+) -> GateCheck:
     try:
         result = subprocess.run(
             command,
@@ -57,6 +58,7 @@ def _command_check(name: str, command: list[str], timeout: int = 600) -> GateChe
             text=True,
             timeout=timeout,
             check=False,
+            env=env,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return GateCheck(
@@ -368,6 +370,8 @@ def run_research_integrity_gate(
     output_dir: Path = Path("data/research_integrity"),
     sample_start: date = date(2025, 12, 18),
     sample_end: date = date(2025, 12, 22),
+    *,
+    work_dir: Path | None = None,
 ) -> dict[str, object]:
     """Run fail-closed tests, provenance audits, and real-data rebuild checks."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -377,13 +381,14 @@ def run_research_integrity_gate(
         "identity_resolutions": resolutions_path,
     }
     missing_inputs = [str(path) for path in required_inputs.values() if not path.is_file()]
+    pytest_command = [sys.executable, "-m", "pytest", "-q"]
+    pytest_options = {}
+    if work_dir is not None:
+        pytest_command += ["--basetemp", str((work_dir / "pytest").resolve())]
+        pytest_options["env"] = {**os.environ, "TMPDIR": str(work_dir.resolve())}
     checks = [
         _command_check("ruff", ["ruff", "check", "."]),
-        _command_check(
-            "pytest",
-            [sys.executable, "-m", "pytest", "-q"],
-            timeout=900,
-        ),
+        _command_check("pytest", pytest_command, timeout=900, **pytest_options),
         GateCheck(
             name="required_inputs",
             passed=not missing_inputs,
@@ -395,9 +400,9 @@ def run_research_integrity_gate(
             evidence={"missing_paths": missing_inputs},
         ),
     ]
-    temp_root = Path(tempfile.mkdtemp(prefix="research-integrity-"))
     quality_summary: dict[str, object] = {}
-    try:
+    with tempfile.TemporaryDirectory(prefix="research-integrity-", dir=work_dir) as scratch:
+        temp_root = Path(scratch)
         quality_check, quality_summary = _quality_check(
             data_dir, archive_dir, temp_root / "nse_cm_quality"
         )
@@ -443,9 +448,6 @@ def run_research_integrity_gate(
                     temp_root / "provider_comparison",
                 )
             )
-    finally:
-        if temp_root.exists():
-            shutil.rmtree(temp_root)
     verdict = _verdict(checks)
     result = {
         "schema_version": 1,
