@@ -21,7 +21,7 @@ The output is the project's canonical corporate-action CSV and can be loaded wit
 - `BONUS a:b`: interpreted as `1 + a/b` post-action shares per old share. For example, BONUS 2:5 becomes 1.4.
 - Face-value split/sub-division with explicit old and new face values: share ratio is old face value divided by new face value.
 - Dividend: cash amount is extracted when expressed as Rs/Re per share.
-- Rights and buybacks are classified but not price-adjusted.
+- Rights, buybacks, and interest payments are classified separately but are not price-adjusted. NSE buyback labels with or without spaces/hyphens are recognized.
 - Unrecognized or ambiguous purpose strings are retained as `other`; the original Purpose text is preserved.
 
 Rows without a symbol or ex-date are skipped and reported. Duplicate normalized event IDs are counted and emitted once. This is an import adapter, not a completeness guarantee: inspect warnings and compare record counts with the source export after every import. The exchange export does not expose ISIN in the displayed table, so these events remain symbol-keyed until joined to a separately verified, date-aware security master.
