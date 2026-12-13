@@ -31,28 +31,34 @@ def test_reconciliation_finds_missing_rows_mismatches_and_freshness(tmp_path):
             (date(2026, 12, 9), "AAA", 10, 12, 9, 11, 100),
             (date(2026, 12, 10), "AAA", 10, 12, 9, 11, 100),
             (date(2026, 12, 11), "AAA", 10, 12, 9, 11, 100),
+            (date(2026, 12, 12), "BBB", 10, 12, 9, 11, 100),
         ]
-    ).write_parquet(left_dir / "symbol=AAA.parquet")
+    ).write_parquet(left_dir / "symbols.parquet")
     _bars(
         [
             (date(2026, 12, 9), "AAA", 10, 12, 9, 11.5, 100),
             (date(2026, 12, 10), "AAA", 10, 12, 9, 11, 100),
+            (date(2026, 12, 11), "AAA", 10, 12, 9, 11, 100),
             (date(2026, 12, 12), "AAA", 10, 12, 9, 11, 100),
         ]
-    ).write_parquet(right_dir / "symbol=AAA.parquet")
+    ).write_parquet(right_dir / "symbols.parquet")
 
     summary, issues = reconcile_providers(
         tmp_path, output_dir=tmp_path / "reports", max_lag_days=0
     )
 
-    assert summary["compared_rows"] == 4
-    assert summary["matching_rows"] == 1
+    assert summary["comparison_window"] == {
+        "start": "2026-12-09",
+        "end": "2026-12-12",
+    }
+    assert summary["compared_rows"] == 5
+    assert summary["matching_rows"] == 2
     assert summary["issue_counts"] == {
         "missing_left": 1,
         "missing_right": 1,
         "value_mismatch": 1,
     }
-    assert summary["freshness"]["tejhq"]["stale"] is True
+    assert summary["freshness"]["tejhq"]["stale"] is False
     assert summary["freshness"]["nse_bhavcopy"]["stale"] is False
     assert issues.height == 3
     assert (tmp_path / "reports" / "summary.json").exists()
