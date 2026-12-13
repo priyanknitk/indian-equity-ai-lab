@@ -9,7 +9,7 @@ from indian_equity_ai.reference.corporate_action_adjustment_audit import (
 from indian_equity_ai.reference.corporate_action_resolution import (
     CorporateActionIdentityResolution,
 )
-from indian_equity_ai.reference.corporate_actions import CorporateAction
+from indian_equity_ai.reference.corporate_actions import CorporateAction\nfrom indian_equity_ai.reference.corporate_action_resolution import (\n    write_corporate_action_resolution_csv,\n)
 
 
 def test_audit_reports_expected_and_observed_price_scale_without_mutating_raw_bars(tmp_path):
@@ -245,3 +245,33 @@ def test_all_series_audit_rejects_missing_action_isin_with_multiple_market_isins
     )
 
     assert rows[0]["audit_status"] == "ambiguous_market_identity"
+
+
+def test_provider_comparison_reports_events_recovered_by_all_series_data(tmp_path):
+    data_dir = tmp_path / "raw"
+    _write_all_series_day(data_dir, "2024-01-01", [
+        _all_series_row("2024-01-01", "NEW", "SM", "INE000A01000", 100.0),
+    ])
+    _write_all_series_day(data_dir, "2024-01-02", [
+        _all_series_row("2024-01-02", "NEW", "SM", "INE000A01000", 51.0),
+    ])
+    event, resolution = _all_series_event_and_resolution()
+    actions_path = tmp_path / "actions.csv"
+    actions_path.write_text(
+        "symbol,series,isin,action_type,ex_date,shares_per_old_share,source\\n"
+        "NEW,SM,INE000A01000,split,2024-01-02,2,NSE\\n",
+        encoding="utf-8",
+    )
+    resolutions_path = tmp_path / "resolutions.csv"
+    write_corporate_action_resolution_csv([resolution], resolutions_path)
+
+    summary = run_corporate_action_adjustment_comparison(
+        actions_path, resolutions_path, data_dir, tmp_path / "comparison"
+    )
+
+    assert summary["total_compared_events"] == 1
+    assert summary["baseline_audit_status_counts"] == {"missing_symbol_dataset": 1}
+    assert summary["candidate_audit_status_counts"] == {"ready_for_review": 1}
+    assert summary["newly_ready_for_review"] == 1
+    comparison = pl.read_csv(tmp_path / "comparison" / "provider_comparison.csv")
+    assert comparison["newly_ready_for_review"][0]
