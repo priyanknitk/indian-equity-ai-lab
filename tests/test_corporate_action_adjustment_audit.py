@@ -34,7 +34,7 @@ def test_audit_reports_expected_and_observed_price_scale_without_mutating_raw_ba
         action_type="split",
         ex_date=date(2024, 1, 2),
         source="NSE",
-        shares_per_old_share=Decimal("2"),
+        shares_per_old_share=Decimal(2),
     )
     resolution = CorporateActionIdentityResolution(
         event_id=event.event_id,
