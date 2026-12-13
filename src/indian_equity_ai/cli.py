@@ -11,11 +11,11 @@ from rich import print
 
 from indian_equity_ai.data_quality.reconciliation import reconcile_providers
 from indian_equity_ai.ingestion.nse_bhavcopy import fetch_nse_bhavcopy
+from indian_equity_ai.ingestion.nse_calendar import is_nse_session_candidate
 from indian_equity_ai.ingestion.nse_corporate_actions import (
     read_nse_corporate_actions_csv,
     write_canonical_corporate_actions_csv,
 )
-from indian_equity_ai.ingestion.nse_calendar import is_nse_session_candidate
 from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
 from indian_equity_ai.ingestion.tejhq import TejHQHistoricalProvider
@@ -188,7 +188,7 @@ def import_nse_corporate_actions(
         raise typer.BadParameter(f"Input CSV not found: {input_file}")
     result = read_nse_corporate_actions_csv(
         input_file,
-        date.fromisoformat(retrieved_on) if retrieved_on else None,
+        date.fromisoformat(retrieved_on) if retrieved_on else date.today(),
     )
     write_canonical_corporate_actions_csv(result.actions, output_file)
     print(f"[bold green]Imported:[/bold green] {len(result.actions)} unique events")
