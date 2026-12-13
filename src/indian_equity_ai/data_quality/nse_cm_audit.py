@@ -69,7 +69,7 @@ def run_nse_cm_quality_audit(
 
         try:
             frame = pl.read_parquet(parquet_path)
-        except Exception as exc:  # pragma: no cover - depends on local file corruption
+        except (OSError, pl.exceptions.PolarsError) as exc:  # pragma: no cover
             integrity_issues.append({
                 "date_file": parquet_path.name,
                 "issue": "unreadable_parquet",
