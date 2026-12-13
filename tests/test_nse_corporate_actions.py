@@ -35,6 +35,7 @@ def test_imports_nse_equity_export_and_classifies_purpose(tmp_path):
     assert result.actions[1].shares_per_old_share == Decimal(10)
     assert result.actions[2].cash_amount == Decimal(4)
     assert "BONUS 2:5" == result.actions[0].purpose
+    assert [event.series for event in result.actions] == ["SM", "EQ", "EQ"]
 
 
 def test_import_deduplicates_and_skips_missing_ex_date(tmp_path):
@@ -84,6 +85,7 @@ def test_canonical_output_can_be_read_by_existing_model(tmp_path):
     assert len(loaded) == 1
     assert loaded[0].shares_per_old_share == Decimal(2)
     assert loaded[0].retrieved_on == date.today()
+    assert loaded[0].series is None
 
 
 def test_event_id_is_stable_across_download_dates(tmp_path):

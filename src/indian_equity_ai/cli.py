@@ -16,10 +16,20 @@ from indian_equity_ai.ingestion.nse_corporate_actions import (
     read_nse_corporate_actions_csv,
     write_canonical_corporate_actions_csv,
 )
+from indian_equity_ai.ingestion.nse_security_master import (
+    build_market_identity_observations,
+    read_nse_security_master_csv,
+    read_nse_symbol_transitions_csv,
+)
 from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
 from indian_equity_ai.ingestion.tejhq import TejHQHistoricalProvider
 from indian_equity_ai.ingestion.upstox import UpstoxHistoricalProvider
+from indian_equity_ai.reference.security_identity import (
+    write_identity_observations_csv,
+    write_security_status_observations_csv,
+    write_symbol_transitions_csv,
+)
 
 app = typer.Typer(help="Indian Equity AI Lab research tools.")
 INSTRUMENTS_OPTION = typer.Option(
@@ -45,6 +55,28 @@ NSE_CORPORATE_ACTIONS_OUTPUT_OPTION = typer.Option(
 )
 NSE_CORPORATE_ACTIONS_RETRIEVED_OPTION = typer.Option(
     None, help="Download date (YYYY-MM-DD); defaults to today"
+)
+NSE_SECURITY_MASTER_INPUT_OPTION = typer.Option(
+    ..., "--input", help="NSE CM MII security-master CSV or CSV.GZ"
+)
+NSE_SECURITY_OBSERVATION_OUTPUT_OPTION = typer.Option(
+    Path("data/reference/identity_observations.csv"),
+    help="Canonical identity-observation CSV",
+)
+NSE_SECURITY_STATUS_OUTPUT_OPTION = typer.Option(
+    Path("data/reference/security_status_observations.csv"),
+    help="Canonical MII status-observation CSV",
+)
+NSE_SYMBOL_CHANGE_INPUT_OPTION = typer.Option(
+    ..., "--input", help="NSE symbolchange.csv export"
+)
+NSE_SYMBOL_CHANGE_OUTPUT_OPTION = typer.Option(
+    Path("data/reference/symbol_transitions.csv"),
+    help="Canonical symbol-transition CSV",
+)
+MARKET_IDENTITY_OUTPUT_OPTION = typer.Option(
+    Path("data/reference/market_identity_observations.csv"),
+    help="Canonical identity-observation CSV",
 )
 
 
@@ -202,6 +234,69 @@ def import_nse_corporate_actions(
     print(f"Output: {output_file}")
     for warning in result.warnings:
         print(f"[yellow]Warning:[/yellow] {warning}")
+
+
+@app.command("import-nse-security-master")
+def import_nse_security_master(
+    input_file: Path = NSE_SECURITY_MASTER_INPUT_OPTION,
+    observation_date: str = typer.Option(
+        ..., "--date", help="Snapshot date (YYYY-MM-DD)"
+    ),
+    identity_output: Path = NSE_SECURITY_OBSERVATION_OUTPUT_OPTION,
+    status_output: Path = NSE_SECURITY_STATUS_OUTPUT_OPTION,
+) -> None:
+    """Normalize one dated NSE CM MII security-master snapshot."""
+    if not input_file.exists():
+        raise typer.BadParameter(f"Input security master not found: {input_file}")
+    result = read_nse_security_master_csv(
+        input_file, date.fromisoformat(observation_date)
+    )
+    write_identity_observations_csv(result.identity_observations, identity_output)
+    write_security_status_observations_csv(result.status_observations, status_output)
+    print(
+        f"[bold green]Imported:[/bold green] "
+        f"{len(result.identity_observations)} identity/status observations"
+    )
+    print(f"Duplicate rows: {result.duplicate_rows}")
+    print(f"Skipped rows: {result.skipped_rows}")
+    print(f"Identity output: {identity_output}")
+    print(f"Status output: {status_output}")
+    for warning in result.warnings:
+        print(f"[yellow]Warning:[/yellow] {warning}")
+
+
+@app.command("import-nse-symbol-changes")
+def import_nse_symbol_changes(
+    input_file: Path = NSE_SYMBOL_CHANGE_INPUT_OPTION,
+    output: Path = NSE_SYMBOL_CHANGE_OUTPUT_OPTION,
+) -> None:
+    """Normalize NSE's explicitly dated symbol-change history."""
+    if not input_file.exists():
+        raise typer.BadParameter(f"Input symbol-change CSV not found: {input_file}")
+    result = read_nse_symbol_transitions_csv(input_file)
+    write_symbol_transitions_csv(result.transitions, output)
+    print(f"[bold green]Imported:[/bold green] {len(result.transitions)} transitions")
+    print(f"Duplicate rows: {result.duplicate_rows}")
+    print(f"Skipped rows: {result.skipped_rows}")
+    print(f"Output: {output}")
+    for warning in result.warnings:
+        print(f"[yellow]Warning:[/yellow] {warning}")
+
+
+@app.command("build-market-identity-observations")
+def build_market_identity_observations_command(
+    provider: str = typer.Option(..., help="Stored provider directory name"),
+    data_dir: Path = DATA_DIR_OPTION,
+    output: Path = MARKET_IDENTITY_OUTPUT_OPTION,
+) -> None:
+    """Build exact-date identity observations from enriched market rows."""
+    observations, skipped_rows = build_market_identity_observations(
+        data_dir, provider
+    )
+    write_identity_observations_csv(observations, output)
+    print(f"[bold green]Wrote:[/bold green] {len(observations)} observations")
+    print(f"Rows lacking identity schema: {skipped_rows}")
+    print(f"Output: {output}")
 
 
 @app.command("reconcile")
