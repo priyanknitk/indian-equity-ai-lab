@@ -8,18 +8,13 @@ An open-source research platform for systematic trading, quantitative finance, a
 
 **EXP-001 — Momentum + Volume** investigates whether recent price momentum, combined with unusual trading volume, is associated with subsequent 5-session relative outperformance among NSE-listed equities.
 
-## Data foundation status
+## Data foundation
 
-The first ingestion milestone includes:
-- Provider-neutral historical data contract.
-- Upstox Historical Candle API V3 adapter for daily OHLCV.
-- Automatic resolution of NSE cash-equity instrument keys.
-- OHLCV validation and duplicate detection.
-- Local Parquet persistence with atomic file replacement.
-- JSON provenance manifests and SHA-256 checksums.
-- Automated tests and GitHub Actions CI.
+The initial data workflow uses two sources:
+- **TejHQ public Parquet dataset** for historical NSE EQ daily OHLCV backfills.
+- **Official NSE CM-UDiFF Bhavcopy** for direct daily imports and source verification.
 
-The Upstox adapter requires an access token. No credentials or market data are stored in Git.
+Both write to local Parquet with JSON provenance manifests. The older Upstox adapter remains available but is not required.
 
 ## Quick start
 
@@ -31,25 +26,21 @@ uv run pytest
 uv run ieal status
 ```
 
-Configure your Upstox credentials:
+Backfill the starter symbols from TejHQ:
 
 ```bash
-export UPSTOX_ACCESS_TOKEN="your-access-token"
+uv run ieal ingest-tejhq --start 2018-01-01 --end 2026-12-12
 ```
 
-Resolve the initial NSE cash-equity universe to Upstox instrument keys:
+Import a published NSE Bhavcopy for a specific trading date:
 
 ```bash
-uv run ieal resolve-instruments
+uv run ieal ingest-nse-bhavcopy --date 2026-12-11
 ```
 
-Fetch daily candles:
+Data is stored under `data/raw/provider=<provider>/interval=1d/`. The `data/` directory is intentionally excluded from version control.
 
-```bash
-uv run ieal ingest --start 2020-01-01 --end 2026-12-12
-```
-
-Files are written under `data/raw/provider=upstox/interval=1d/`. The `data/` directory is intentionally excluded from version control.
+See [docs/data-sources.md](docs/data-sources.md) for source details, usage, data semantics, reconciliation, and licensing.
 
 ## Repository layout
 
@@ -63,8 +54,9 @@ tests/        Automated tests
 
 ## Important limitations
 
-- The adapter stores OHLCV as returned by the provider; adjusted-price semantics must be verified before return calculations.
-- The starter universe is not point-in-time and is unsuitable for unbiased long-horizon backtests.
+- Raw OHLCV is unadjusted; corporate actions must be accounted for before long-horizon return calculations.
+- The starter universe is only a smoke-test sample, not a point-in-time universe.
+- TejHQ and NSE Bhavcopy share the same underlying exchange source; comparing them tests ingestion consistency, not independent price discovery.
 - Data availability does not imply redistribution rights.
 - This milestone does not implement live trading or broker order placement.
 
