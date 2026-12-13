@@ -16,6 +16,13 @@ from indian_equity_ai.ingestion.nse_corporate_actions import (
     read_nse_corporate_actions_csv,
     write_canonical_corporate_actions_csv,
 )
+from indian_equity_ai.ingestion.nse_mii_coverage import (
+    build_nse_mii_corporate_action_coverage,
+    import_nse_mii_snapshot_manifest,
+    write_mii_snapshot_manifest_summary,
+    write_nse_mii_coverage_csv,
+    write_nse_mii_coverage_summary,
+)
 from indian_equity_ai.ingestion.nse_security_master import (
     build_market_identity_observations,
     read_nse_security_master_csv,
@@ -70,6 +77,34 @@ NSE_CORPORATE_ACTIONS_OUTPUT_OPTION = typer.Option(
 )
 NSE_CORPORATE_ACTIONS_RETRIEVED_OPTION = typer.Option(
     None, help="Download date (YYYY-MM-DD); defaults to today"
+)
+NSE_MII_MANIFEST_INPUT_OPTION = typer.Option(
+    ..., "--manifest", help="CSV manifest with file_path,observation_date[,source_url]"
+)
+NSE_MII_BATCH_IDENTITY_OUTPUT_OPTION = typer.Option(
+    Path("data/reference/identity_observations.csv"),
+    "--identity-output",
+    help="Combined canonical MII identity-observation CSV",
+)
+NSE_MII_BATCH_STATUS_OUTPUT_OPTION = typer.Option(
+    Path("data/reference/security_status_observations.csv"),
+    "--status-output",
+    help="Combined canonical MII security-status CSV",
+)
+NSE_MII_BATCH_SUMMARY_OUTPUT_OPTION = typer.Option(
+    Path("data/reference/nse_mii_import_summary.json"),
+    "--summary",
+    help="Snapshot-by-snapshot ingestion summary JSON",
+)
+NSE_MII_COVERAGE_IDENTITIES_OPTION = typer.Option(
+    [Path("data/reference/identity_observations.csv")],
+    "--identities",
+    help="Canonical MII identity CSV; repeat to combine files",
+)
+NSE_MII_COVERAGE_OUTPUT_OPTION = typer.Option(
+    Path("data/nse_mii_coverage"),
+    "--output-dir",
+    help="Directory for corporate_action_coverage.csv and summary.json",
 )
 NSE_SECURITY_MASTER_INPUT_OPTION = typer.Option(
     ..., "--input", help="NSE CM MII security-master CSV or CSV.GZ"
@@ -296,6 +331,67 @@ def import_nse_corporate_actions(
     print(f"Output: {output_file}")
     for warning in result.warnings:
         print(f"[yellow]Warning:[/yellow] {warning}")
+
+
+
+@app.command("import-nse-mii-snapshots")
+def import_nse_mii_snapshots_command(
+    manifest_file: Path = NSE_MII_MANIFEST_INPUT_OPTION,
+    identity_output: Path = NSE_MII_BATCH_IDENTITY_OUTPUT_OPTION,
+    status_output: Path = NSE_MII_BATCH_STATUS_OUTPUT_OPTION,
+    summary_output: Path = NSE_MII_BATCH_SUMMARY_OUTPUT_OPTION,
+) -> None:
+    """Import a manifest of explicitly dated NSE CM MII snapshots."""
+    if not manifest_file.exists():
+        raise typer.BadParameter(f"MII snapshot manifest not found: {manifest_file}")
+    result = import_nse_mii_snapshot_manifest(manifest_file)
+    write_identity_observations_csv(result.identity_observations, identity_output)
+    write_security_status_observations_csv(result.status_observations, status_output)
+    write_mii_snapshot_manifest_summary(
+        result.snapshot_summaries,
+        result.skipped_rows,
+        result.duplicate_rows,
+        result.warnings,
+        summary_output,
+    )
+    print(f"[bold green]Imported snapshots:[/bold green] {len(result.snapshot_summaries)}")
+    print(f"Identity observations: {len(result.identity_observations)}")
+    print(f"Status observations: {len(result.status_observations)}")
+    print(f"Skipped rows: {result.skipped_rows}")
+    print(f"Duplicate rows: {result.duplicate_rows}")
+    print(f"Identity output: {identity_output}")
+    print(f"Status output: {status_output}")
+    print(f"Import summary: {summary_output}")
+    for warning in result.warnings:
+        print(f"[yellow]Warning:[/yellow] {warning}")
+
+
+@app.command("audit-nse-mii-coverage")
+def audit_nse_mii_coverage_command(
+    actions_file: Path = CORPORATE_ACTIONS_RESOLUTION_INPUT_OPTION,
+    identity_files: list[Path] = NSE_MII_COVERAGE_IDENTITIES_OPTION,
+    output_dir: Path = NSE_MII_COVERAGE_OUTPUT_OPTION,
+) -> None:
+    """Audit exact ex-date NSE MII coverage for corporate actions."""
+    if not actions_file.exists():
+        raise typer.BadParameter(f"Corporate-actions file not found: {actions_file}")
+    for path in identity_files:
+        if not path.exists():
+            raise typer.BadParameter(f"MII identity-observations file not found: {path}")
+    actions = read_corporate_actions_csv(actions_file)
+    observations = []
+    for path in identity_files:
+        observations.extend(read_identity_observations_csv(path))
+    rows, summary = build_nse_mii_corporate_action_coverage(actions, observations)
+    write_nse_mii_coverage_csv(rows, output_dir / "corporate_action_coverage.csv")
+    write_nse_mii_coverage_summary(summary, output_dir / "summary.json")
+    print("[bold]NSE MII exact-date coverage[/bold]")
+    print(f"Corporate actions: {summary['total_corporate_actions']}")
+    print(f"MII snapshot dates: {summary['mii_snapshot_date_count']}")
+    print(f"Exact symbol/series matches: {summary['exact_symbol_series_matches']}")
+    print(f"Coverage statuses: {summary['coverage_status_counts']}")
+    print(f"Detailed coverage: {output_dir / 'corporate_action_coverage.csv'}")
+    print(f"Summary: {output_dir / 'summary.json'}")
 
 
 @app.command("import-nse-security-master")
