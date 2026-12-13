@@ -154,6 +154,41 @@ def test_parse_legacy_v2_and_udiff_preserve_all_series(tmp_path):
     assert udiff_frame["session_id"].to_list() == ["EQ".replace("EQ", "F1")] * 3
 
 
+def test_blank_last_price_is_valid_but_malformed_last_price_warns(tmp_path):
+    day = date(2024, 7, 8)
+    source = _zip_csv(
+        tmp_path / "optional-last.zip",
+        _udiff_csv(
+            [
+                (
+                    "2024-07-08,2024-07-08,CM,NSE,STK,1001,"
+                    "INE000A01001,BLANK,NT,BLANK BOND,10,11,9,10.5,,10,"
+                    "10.5,100,1050,5,F1,1\n"
+                ),
+                (
+                    "2024-07-08,2024-07-08,CM,NSE,STK,1002,"
+                    "INE000A01002,BAD,BAD BOND,NT,10,11,9,10.5,not-a-price,"
+                    "10,10.5,100,1050,5,F1,1\n"
+                ),
+            ]
+        ),
+    )
+
+    frame, summary = nse_cm.parse_nse_cm_archive(
+        _archive(source, day, "udiff_v1")
+    )
+
+    blank = frame.filter(pl.col("symbol") == "BLANK").row(0, named=True)
+    malformed = frame.filter(pl.col("symbol") == "BAD").row(0, named=True)
+    assert blank["last"] is None
+    assert blank["validation_status"] == "ok"
+    assert blank["validation_warnings"] == ""
+    assert malformed["last"] is None
+    assert malformed["validation_status"] == "warning"
+    assert malformed["validation_warnings"] == "invalid last"
+    assert summary["warning_rows"] == 1
+
+
 def test_exact_duplicates_are_removed_but_conflicting_rows_are_retained(tmp_path):
     day = date(2026, 12, 11)
     source = _zip_csv(

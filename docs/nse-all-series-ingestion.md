@@ -57,7 +57,9 @@ Normalized rows include OHLCV plus date/business date, exchange, segment,
 symbol, series, ISIN, exchange instrument ID, instrument type/name, session
 ID, source generation, archive SHA-256, source row number/hash, parser
 version, and row validation status/warnings. Legacy-only null fields are not
-backfilled.
+backfilled. A blank published `LAST`/`LastPric` is valid nullable evidence; a
+non-empty value that cannot be parsed as a number still produces
+`invalid last`.
 
 ## Integrity and idempotency
 

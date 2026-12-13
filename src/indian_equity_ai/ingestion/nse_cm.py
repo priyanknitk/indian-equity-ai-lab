@@ -17,7 +17,7 @@ import polars as pl
 
 from indian_equity_ai.ingestion.nse_calendar import is_nse_session_candidate
 
-PARSER_VERSION = "1"
+PARSER_VERSION = "2"
 PROVIDER = "nse_cm_all_series"
 LEGACY_CUTOVER = date(2024, 7, 8)
 LEGACY_URL = (
@@ -382,6 +382,12 @@ def _float_value(value: str) -> tuple[float | None, bool]:
         return None, False
 
 
+def _optional_float_value(value: str) -> tuple[float | None, bool]:
+    if not value.strip():
+        return None, True
+    return _float_value(value)
+
+
 def _int_value(value: str) -> tuple[int | None, bool]:
     text = value.strip().replace(",", "")
     if not text:
@@ -431,12 +437,14 @@ def _common_legacy_row(
         "HIGH": "high",
         "LOW": "low",
         "CLOSE": "close",
-        "LAST": "last",
         "PREVCLOSE": "previous_close",
     }.items():
         values[target_field] = _row_warning(
             warnings, target_field, _float_value(row.get(source_field, ""))
         )
+    values["last"] = _row_warning(
+        warnings, "last", _optional_float_value(row.get("LAST", ""))
+    )
     values["settlement_price"] = None
     values["volume"] = _row_warning(
         warnings, "volume", _int_value(row.get("TOTTRDQTY", ""))
@@ -482,13 +490,15 @@ def _common_udiff_row(
         "HghPric": "high",
         "LwPric": "low",
         "ClsPric": "close",
-        "LastPric": "last",
         "PrvsClsgPric": "previous_close",
         "SttlmPric": "settlement_price",
     }.items():
         values[target_field] = _row_warning(
             warnings, target_field, _float_value(row.get(source_field, ""))
         )
+    values["last"] = _row_warning(
+        warnings, "last", _optional_float_value(row.get("LastPric", ""))
+    )
     values["volume"] = _row_warning(
         warnings, "volume", _int_value(row.get("TtlTradgVol", ""))
     )
