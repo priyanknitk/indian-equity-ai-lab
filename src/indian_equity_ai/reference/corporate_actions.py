@@ -85,7 +85,7 @@ def _optional_decimal(value: str) -> Decimal | None:
 
 def read_corporate_actions_csv(path: Path) -> list[CorporateAction]:
     """Read the project's canonical CSV interchange format."""
-    required = {"symbol", "action_type", "ex_date", "source"}
+    required = {"action_type", "ex_date", "source"}
     actions: list[CorporateAction] = []
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
