@@ -32,7 +32,7 @@ from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
 from indian_equity_ai.ingestion.tejhq import TejHQHistoricalProvider
 from indian_equity_ai.ingestion.upstox import UpstoxHistoricalProvider
-from indian_equity_ai.reference.corporate_action_gap_audit import (
+from indian_equity_ai.reference.corporate_action_adjustment_audit import (\n    run_corporate_action_adjustment_audit,\n)\nfrom indian_equity_ai.reference.corporate_action_gap_audit import (
     build_corporate_action_identity_gap_audit,
     read_corporate_action_resolution_csv,
     write_corporate_action_identity_gap_audit,
