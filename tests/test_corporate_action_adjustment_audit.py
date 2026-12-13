@@ -136,7 +136,7 @@ def _write_all_series_day(root, day, rows):
         / f"year={day[:4]}" / f"date={day}.parquet"
     )
     partition.parent.mkdir(parents=True, exist_ok=True)
-    pl.DataFrame(rows).write_parquet(partition)
+    pl.DataFrame(rows, schema_overrides={"isin": pl.String}).write_parquet(partition)
 
 
 def _all_series_row(day, symbol, series, isin, close):
