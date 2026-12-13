@@ -28,29 +28,45 @@ def reconcile_providers(
     absolute_tolerance: float = 0.01,
     relative_tolerance: float = 1e-6,
     max_lag_days: int = 4,
+    start: date | None = None,
+    end: date | None = None,
 ) -> tuple[dict, pl.DataFrame]:
-    """Compare date/symbol rows, report missing bars, value differences and freshness."""
+    """Compare overlapping date/symbol rows and report coverage and freshness."""
     if left_provider == right_provider:
         raise ValueError("Choose two different providers")
     if absolute_tolerance < 0 or relative_tolerance < 0 or max_lag_days < 0:
         raise ValueError("Tolerances and max_lag_days must be non-negative")
+    if start and end and start > end:
+        raise ValueError("start must be on or before end")
 
-    left = _load_provider(data_dir, left_provider)
-    right = _load_provider(data_dir, right_provider)
-    keys = ["date", "symbol"]
-    left = left.select(*keys, *OHLCV_COLUMNS)
-    right = right.select(
-        *keys, *[pl.col(column).alias(f"{column}_right") for column in OHLCV_COLUMNS]
+    left_all = _load_provider(data_dir, left_provider)
+    right_all = _load_provider(data_dir, right_provider)
+    left_latest = left_all["date"].max()
+    right_latest = right_all["date"].max()
+    reference_latest = max(left_latest, right_latest)
+
+    # Compare only overlapping source coverage by default. This avoids treating
+    # the full TejHQ historical archive as absent from a one-day NSE import.
+    compare_start = start or max(left_all["date"].min(), right_all["date"].min())
+    compare_end = end or min(left_latest, right_latest)
+    if compare_start > compare_end:
+        raise ValueError("Providers have no overlapping date coverage")
+
+    left = left_all.filter(
+        (pl.col("date") >= compare_start) & (pl.col("date") <= compare_end)
+    ).select("date", "symbol", *OHLCV_COLUMNS)
+    right = right_all.filter(
+        (pl.col("date") >= compare_start) & (pl.col("date") <= compare_end)
+    ).select(
+        "date", "symbol", *[pl.col(column).alias(f"{column}_right") for column in OHLCV_COLUMNS]
     )
 
-    joined = left.join(right, on=keys, how="full", coalesce=True)
+    joined = left.join(right, on=["date", "symbol"], how="full", coalesce=True)
     left_present = pl.col("close").is_not_null()
     right_present = pl.col("close_right").is_not_null()
-
     mismatch_checks = []
     for column in OHLCV_COLUMNS:
-        lhs = pl.col(column)
-        rhs = pl.col(f"{column}_right")
+        lhs, rhs = pl.col(column), pl.col(f"{column}_right")
         if column == "volume":
             mismatch_checks.append(lhs != rhs)
         else:
@@ -60,24 +76,15 @@ def reconcile_providers(
             mismatch_checks.append((lhs - rhs).abs() > allowed)
 
     joined = joined.with_columns(
-        pl.when(~left_present & right_present)
-        .then(pl.lit("missing_left"))
-        .when(left_present & ~right_present)
-        .then(pl.lit("missing_right"))
-        .when(pl.any_horizontal(*mismatch_checks))
-        .then(pl.lit("value_mismatch"))
-        .otherwise(pl.lit("match"))
-        .alias("status")
+        pl.when(~left_present & right_present).then(pl.lit("missing_left"))
+        .when(left_present & ~right_present).then(pl.lit("missing_right"))
+        .when(pl.any_horizontal(*mismatch_checks)).then(pl.lit("value_mismatch"))
+        .otherwise(pl.lit("match")).alias("status")
     ).sort(["date", "symbol"])
-
     issues = joined.filter(pl.col("status") != "match")
-    left_latest = left["date"].max()
-    right_latest = right["date"].max()
-    reference_latest = max(left_latest, right_latest)
-    left_lag = (reference_latest - left_latest).days
-    right_lag = (reference_latest - right_latest).days
 
-    def provider_stats(frame: pl.DataFrame, latest: date, lag: int) -> dict:
+    def provider_stats(frame: pl.DataFrame, latest: date) -> dict:
+        lag = (reference_latest - latest).days
         return {
             "rows": frame.height,
             "symbols": frame["symbol"].n_unique(),
@@ -95,6 +102,7 @@ def reconcile_providers(
         "schema_version": 1,
         "left_provider": left_provider,
         "right_provider": right_provider,
+        "comparison_window": {"start": str(compare_start), "end": str(compare_end)},
         "compared_rows": joined.height,
         "matching_rows": joined.filter(pl.col("status") == "match").height,
         "issue_rows": issues.height,
@@ -102,13 +110,14 @@ def reconcile_providers(
         "reference_latest_date": str(reference_latest),
         "max_lag_days": max_lag_days,
         "freshness": {
-            left_provider: provider_stats(left, left_latest, left_lag),
-            right_provider: provider_stats(right, right_latest, right_lag),
+            left_provider: provider_stats(left_all, left_latest),
+            right_provider: provider_stats(right_all, right_latest),
         },
         "generated_for_date": date.today().isoformat(),
         "interpretation": (
-            "A missing row is a source coverage difference, not automatically a bad price. "
-            "TejHQ and NSE Bhavcopy share the same underlying exchange publication."
+            "Missing rows are coverage differences, not automatically bad prices. "
+            "Comparison defaults to overlapping date coverage. TejHQ and NSE Bhavcopy "
+            "share the same underlying exchange publication."
         ),
     }
 
