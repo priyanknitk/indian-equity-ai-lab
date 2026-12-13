@@ -11,6 +11,7 @@ from rich import print
 
 from indian_equity_ai.data_quality.reconciliation import reconcile_providers
 from indian_equity_ai.ingestion.nse_bhavcopy import fetch_nse_bhavcopy
+from indian_equity_ai.ingestion.nse_calendar import is_nse_session_candidate
 from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
 from indian_equity_ai.ingestion.tejhq import TejHQHistoricalProvider
@@ -125,9 +126,9 @@ def ingest_nse_range(
     start: str = typer.Option(..., help="Start date inclusive (YYYY-MM-DD)"),
     end: str = typer.Option(..., help="End date inclusive (YYYY-MM-DD)"),
     data_dir: Path = DATA_DIR_OPTION,
-    sleep_seconds: float = typer.Option(1.0, help="Pause between weekday requests"),
+    sleep_seconds: float = typer.Option(1.0, help="Pause between NSE session requests"),
 ) -> None:
-    """Import official NSE Bhavcopies over a date range, skipping weekends and holidays."""
+    """Import NSE Bhavcopies across a range, including configured weekend sessions."""
     first, last = date.fromisoformat(start), date.fromisoformat(end)
     cutover = date(2024, 7, 8)
     if first > last:
@@ -141,7 +142,7 @@ def ingest_nse_range(
     imported_sessions = 0
     imported_rows = 0
     while current <= last:
-        if current.weekday() < 5:
+        if is_nse_session_candidate(current):
             try:
                 frame = fetch_nse_bhavcopy(current)
             except FileNotFoundError:
