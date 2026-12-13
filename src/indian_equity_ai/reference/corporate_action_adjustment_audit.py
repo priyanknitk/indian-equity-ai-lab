@@ -19,7 +19,10 @@ from indian_equity_ai.reference.corporate_actions import (
 )
 
 ALL_SERIES_PROVIDER = "nse_cm_all_series"
-BAR_COLUMNS = ["date", "symbol", "series", "isin", "open", "high", "low", "close", "volume"]
+BAR_COLUMNS = [
+    "date", "symbol", "series", "isin", "exchange_instrument_id",
+    "open", "high", "low", "close", "volume",
+]
 
 
 def _safe_symbol(symbol: str) -> str:
@@ -39,6 +42,7 @@ def _number(value: object) -> float | None:
 def _empty_market() -> pl.DataFrame:
     return pl.DataFrame(schema={
         "date": pl.Date, "symbol": pl.String, "series": pl.String, "isin": pl.String,
+        "exchange_instrument_id": pl.String,
         "open": pl.Float64, "high": pl.Float64, "low": pl.Float64,
         "close": pl.Float64, "volume": pl.Int64,
     })
@@ -91,10 +95,15 @@ def _load_all_series_candidate_bars(
             continue
         symbol_series = (pl.col("symbol") == symbol) & (pl.col("series") == series)
         if isin:
-            predicates.append(
-                ((pl.col("isin") == isin) & (pl.col("series") == series))
-                | symbol_series
-            )
+            identity_predicate = (pl.col("isin") == isin) & (pl.col("series") == series)
+            identity_predicate = identity_predicate | symbol_series
+            if len(resolution.exchange_instrument_ids) == 1:
+                instrument_id = resolution.exchange_instrument_ids[0]
+                identity_predicate = identity_predicate | (
+                    (pl.col("exchange_instrument_id") == instrument_id)
+                    & (pl.col("series") == series)
+                )
+            predicates.append(identity_predicate)
         else:
             predicates.append(symbol_series)
     if not predicates:
@@ -116,7 +125,12 @@ def _load_all_series_candidate_bars(
 
 
 def _select_identity_bars(
-    market: pl.DataFrame, symbol: str, series: str, isin: str
+    market: pl.DataFrame,
+    symbol: str,
+    series: str,
+    isin: str,
+    ex_date: date,
+    event_instrument_ids: tuple[str, ...] = (),
 ) -> tuple[pl.DataFrame, str, str | None]:
     by_symbol_series = market.filter(
         (pl.col("symbol") == symbol) & (pl.col("series") == series)
@@ -127,11 +141,39 @@ def _select_identity_bars(
         conflicting = by_symbol_series.filter(
             pl.col("isin").is_not_null() & (pl.col("isin") != isin)
         )
+
+        # Permit a different predecessor ISIN only when the exact ex-date
+        # Bhavcopy row confirms the single instrument ID on this event's
+        # exact-date identity resolution.
+        confirmed_instrument_id = ""
+        if len(event_instrument_ids) == 1:
+            proposed_id = event_instrument_ids[0]
+            ex_date_identity = exact.filter(pl.col("date") == ex_date)
+            if not ex_date_identity.filter(
+                pl.col("exchange_instrument_id") == proposed_id
+            ).is_empty():
+                confirmed_instrument_id = proposed_id
+
+        instrument_predecessors = market.head(0)
+        if confirmed_instrument_id:
+            instrument_predecessors = market.filter(
+                (pl.col("exchange_instrument_id") == confirmed_instrument_id)
+                & (pl.col("series") == series)
+                & (pl.col("isin").is_null() | (pl.col("isin") != isin))
+            )
         if not exact.is_empty():
             if not conflicting.is_empty():
                 legacy = legacy.head(0)
-            selected = pl.concat([exact, legacy], how="vertical_relaxed")
-            method = "isin_plus_legacy_symbol_series" if not legacy.is_empty() else "isin_and_series"
+            selected = pl.concat(
+                [exact, instrument_predecessors, legacy], how="vertical_relaxed"
+            )
+            method = (
+                "isin_and_event_instrument_id_series"
+                if not instrument_predecessors.is_empty()
+                else "isin_plus_legacy_symbol_series"
+                if not legacy.is_empty()
+                else "isin_and_series"
+            )
             return selected.sort("date"), method, None
         if not legacy.is_empty():
             if not conflicting.is_empty():
@@ -179,6 +221,7 @@ def build_corporate_action_adjustment_audit(
             "resolution_status": resolution.resolution_status if resolution else "missing_resolution",
             "market_identity_match": "", "previous_bar_date": "",
             "previous_bar_symbol": "", "previous_bar_series": "", "previous_bar_isin": "",
+            "previous_bar_identity_match": "",
             "previous_close": None, "ex_date_symbol": "", "ex_date_series": "",
             "ex_date_isin": "", "ex_date_open": None, "ex_date_high": None,
             "ex_date_low": None, "ex_date_close": None, "ex_date_volume": None,
@@ -197,7 +240,10 @@ def build_corporate_action_adjustment_audit(
 
         if provider == ALL_SERIES_PROVIDER:
             assert all_series is not None
-            bars, method, error = _select_identity_bars(all_series, symbol, series, isin)
+            bars, method, error = _select_identity_bars(
+                all_series, symbol, series, isin, action.ex_date,
+                resolution.exchange_instrument_ids if resolution else (),
+            )
             if error:
                 row["audit_status"] = "ambiguous_market_identity"
                 row["interpretation"] = error
@@ -226,15 +272,29 @@ def build_corporate_action_adjustment_audit(
             row["market_identity_match"] = "provider_symbol_dataset"
             identity_methods["provider_symbol_dataset"] = identity_methods.get("provider_symbol_dataset", 0) + 1
 
-        if not bars.group_by("date").len().filter(pl.col("len") > 1).is_empty():
+        ex_day = bars.filter(pl.col("date") == action.ex_date)
+        if provider == ALL_SERIES_PROVIDER:
+            ex_day = ex_day.filter(
+                (pl.col("symbol") == symbol) & (pl.col("series") == series)
+            )
+            if isin:
+                ex_day = ex_day.filter(pl.col("isin") == isin)
+        if ex_day.height > 1:
             row["audit_status"] = "ambiguous_market_rows"
-            row["interpretation"] = "Multiple candidate rows exist on a date; no arbitrary row was selected."
+            row["interpretation"] = "Multiple exact ex-date identity rows exist; no arbitrary row was selected."
             rows.append(row)
             continue
+        ex_record = ex_day.row(0, named=True) if not ex_day.is_empty() else None
+        if ex_record is not None:
+            row["ex_date_symbol"] = ex_record.get("symbol") or ""
+            row["ex_date_series"] = ex_record.get("series") or ""
+            row["ex_date_isin"] = ex_record.get("isin") or ""
+            for field in ("open", "high", "low", "close", "volume"):
+                row[f"ex_date_{field}"] = _number(ex_record.get(field))
+
         previous = bars.filter(pl.col("date") < action.ex_date).sort("date").tail(1)
-        ex_day = bars.filter(pl.col("date") == action.ex_date)
         if previous.is_empty():
-            row["audit_status"] = "missing_ex_date_bar" if ex_day.is_empty() else "missing_previous_bar"
+            row["audit_status"] = "missing_ex_date_bar" if ex_record is None else "missing_previous_bar"
             rows.append(row)
             continue
         previous_record = previous.row(0, named=True)
@@ -245,16 +305,40 @@ def build_corporate_action_adjustment_audit(
         row["previous_bar_isin"] = previous_record.get("isin") or ""
         row["previous_close"] = previous_close
         row["calendar_days_from_previous_bar"] = (action.ex_date - previous_record["date"]).days
-        if ex_day.is_empty():
+        if ex_record is None:
             row["audit_status"] = "missing_ex_date_bar"
             rows.append(row)
             continue
-        ex_record = ex_day.row(0, named=True)
-        row["ex_date_symbol"] = ex_record.get("symbol") or ""
-        row["ex_date_series"] = ex_record.get("series") or ""
-        row["ex_date_isin"] = ex_record.get("isin") or ""
-        for field in ("open", "high", "low", "close", "volume"):
-            row[f"ex_date_{field}"] = _number(ex_record.get(field))
+        if not bars.group_by("date").len().filter(pl.col("len") > 1).is_empty():
+            row["audit_status"] = "ambiguous_market_rows"
+            row["interpretation"] = "Multiple candidate rows exist on a date; no arbitrary row was selected."
+            rows.append(row)
+            continue
+        previous_isin = previous_record.get("isin") or ""
+        previous_instrument_id = previous_record.get("exchange_instrument_id") or ""
+        ex_instrument_id = ex_record.get("exchange_instrument_id") or ""
+        event_instrument_ids = resolution.exchange_instrument_ids if resolution else ()
+        if provider == ALL_SERIES_PROVIDER and isin and previous_isin and previous_isin != isin:
+            if (
+                len(event_instrument_ids) == 1
+                and previous_instrument_id == event_instrument_ids[0]
+                and ex_instrument_id == event_instrument_ids[0]
+            ):
+                row["previous_bar_identity_match"] = "event_instrument_id_and_series"
+            else:
+                row["audit_status"] = "ambiguous_market_identity"
+                row["interpretation"] = (
+                    "Predecessor ISIN differs from the exact ex-date ISIN and "
+                    "no matching event-scoped exchange instrument ID confirms it."
+                )
+                rows.append(row)
+                continue
+        elif provider == ALL_SERIES_PROVIDER and previous_isin == isin and isin:
+            row["previous_bar_identity_match"] = "isin_and_series"
+        elif provider == ALL_SERIES_PROVIDER:
+            row["previous_bar_identity_match"] = method
+        else:
+            row["previous_bar_identity_match"] = "provider_symbol_dataset"
         expected = row["expected_post_pre_price_ratio"]
         ex_open = _number(ex_record.get("open"))
         ex_close = _number(ex_record.get("close"))
@@ -282,7 +366,9 @@ def build_corporate_action_adjustment_audit(
         "policy": {
             "raw_ohlcv_modified": False, "corporate_action_records_modified": False,
             "automatic_ratio_correction": False, "price_continuity_is_proof_of_correctness": False,
-            "previous_bar_selection": "latest identity-matched bar strictly before ex-date",
+            "previous_bar_selection": "latest eligible predecessor strictly before ex-date",
+            "different_predecessor_isin": "accepted only when the exact ex-date Bhavcopy row confirms the single exchange instrument ID retained by that event exact-date resolution; ID and series must match on the predecessor row",
+            "ex_date_reporting": "exact ex-date evidence is populated independently before predecessor availability is evaluated",
             "expected_price_scale": "1 / shares_per_old_share",
             "all_series_primary_identity": "ISIN + series",
             "legacy_fallback": "null-ISIN rows matched by exact symbol + series only; blocked by conflicting observed ISIN",
