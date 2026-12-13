@@ -7,9 +7,11 @@ from pathlib import Path
 
 import polars as pl
 
+from indian_equity_ai.reference.corporate_action_gap_audit import (
+    read_corporate_action_resolution_csv,
+)
 from indian_equity_ai.reference.corporate_action_resolution import (
     CorporateActionIdentityResolution,
-    read_corporate_action_resolution_csv,
 )
 from indian_equity_ai.reference.corporate_actions import (
     CorporateAction,
