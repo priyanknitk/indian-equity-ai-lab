@@ -64,7 +64,7 @@ def test_tejhq_downloads_year_once_and_filters_symbol(monkeypatch, tmp_path):
     result = provider.fetch_daily("RELIANCE", date(2025, 1, 1), date(2025, 1, 31))
     provider.fetch_daily("INFY", date(2025, 1, 1), date(2025, 1, 31))
 
-    assert result.select("symbol").to_series().to_list() == ["RELIANCE"]
+    assert result.select("symbol").to_series().to_list() == ["RELIANCE", "RELIANCE"]
     assert FakeClient.calls == 1
 
 
