@@ -98,6 +98,30 @@ class Signal(NamedTuple):
     score: float
 
 
+def eligible_history(
+    history: list[dict[Identity, Bar]],
+    members: dict[Identity, str],
+    *,
+    lookback: int,
+    volume_sessions: int,
+    min_average_turnover_inr: float,
+) -> dict[Identity, list[Bar]]:
+    """Filter the point-in-time universe using the common historical eligibility rules."""
+    if len(history) != lookback + 1:
+        raise ExperimentError("Feature history does not cover the configured lookback")
+    eligible = {}
+    for identity in members:
+        if not identity[0].startswith("INE"):
+            continue
+        bars = [day.get(identity) for day in history]
+        if any(bar is None or bar.volume <= 0 or bar.turnover <= 0 for bar in bars):
+            continue
+        if mean(bar.turnover for bar in bars[-1 - volume_sessions : -1]) < min_average_turnover_inr:
+            continue
+        eligible[identity] = bars
+    return eligible
+
+
 def rank(
     history: list[dict[Identity, Bar]],
     members: dict[Identity, str],
@@ -106,20 +130,15 @@ def rank(
     rebase: bool = False,
 ) -> dict[str, list[Signal]]:
     """Rank using only the contiguous history through the decision close."""
-    if len(history) != protocol.lookback + 1:
-        raise ExperimentError("Feature history does not cover the configured lookback")
+    eligible = eligible_history(
+        history, members, lookback=protocol.lookback, volume_sessions=protocol.volume_sessions,
+        min_average_turnover_inr=protocol.min_average_turnover_inr,
+    )
     features = {}
-    for identity in members:
-        if not identity[0].startswith("INE"):
-            continue
-        bars = [day.get(identity) for day in history]
-        if any(bar is None or bar.volume <= 0 or bar.turnover <= 0 for bar in bars):
-            continue
+    for identity, bars in eligible.items():
         current = bars[-1]
         base = bars[-1 - protocol.momentum_sessions]
         volume_bars = bars[-1 - protocol.volume_sessions : -1]
-        if mean(bar.turnover for bar in volume_bars) < protocol.min_average_turnover_inr:
-            continue
         scale = current.factor if rebase else 1.0
         momentum = (current.close / scale) / (base.close / scale) - 1
         relative_volume = (current.volume / (current.factor / scale)) / mean(
@@ -290,6 +309,22 @@ def compounded(returns: list[float]) -> float:
 def confidence(
     strategy: list[float], benchmark: list[float], protocol: Protocol
 ) -> dict[str, object]:
+    return paired_confidence(
+        strategy, benchmark, min_periods=protocol.bootstrap_min_periods,
+        block_periods=protocol.bootstrap_block_periods, samples=protocol.bootstrap_samples,
+        seed=protocol.bootstrap_seed,
+    )
+
+
+def paired_confidence(
+    strategy: list[float],
+    benchmark: list[float],
+    *,
+    min_periods: int,
+    block_periods: int,
+    samples: int,
+    seed: int,
+) -> dict[str, object]:
     pairs = [math.log1p(a) - math.log1p(b) for a, b in zip(strategy, benchmark, strict=True)]
     count = len(pairs)
     result = {
@@ -299,12 +334,12 @@ def confidence(
         "compounded_relative_return": math.expm1(sum(pairs)),
         "ci_95": None,
     }
-    if count < protocol.bootstrap_min_periods:
+    if count < min_periods:
         return result
-    rng = random.Random(protocol.bootstrap_seed)
-    width = protocol.bootstrap_block_periods
+    rng = random.Random(seed)
+    width = block_periods
     estimates = []
-    for _ in range(protocol.bootstrap_samples):
+    for _ in range(samples):
         indices = [
             (start + k) % count
             for start in (rng.randrange(count) for _ in range(math.ceil(count / width)))

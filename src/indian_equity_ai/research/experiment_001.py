@@ -58,14 +58,20 @@ def fingerprint(hashes: dict[str, str]) -> str:
 def verify_panel(
     panel_dir: Path, data_dir: Path, protocol: Protocol, gate: dict
 ) -> tuple[list[date], dict[str, object]]:
+    return verify_panel_inputs(panel_dir, data_dir, protocol.panel_start, protocol.panel_end, gate)
+
+
+def verify_panel_inputs(
+    panel_dir: Path, data_dir: Path, panel_start: date, panel_end: date, gate: dict
+) -> tuple[list[date], dict[str, object]]:
     summary_path = panel_dir / "summary.json"
     summary = json.loads(summary_path.read_text())
     if (
         summary["schema_version"] != 1
         or summary["provider"] != "nse_cm_all_series"
         or summary["series"] != ["EQ"]
-        or summary["start"] != protocol.panel_start.isoformat()
-        or summary["end"] != protocol.panel_end.isoformat()
+        or summary["start"] != panel_start.isoformat()
+        or summary["end"] != panel_end.isoformat()
         or summary["missing_required_date_partitions"]
         or summary["missing_exact_mii_decision_dates"]
         or summary["missing_action_evidence_partition_dates"]
@@ -89,8 +95,8 @@ def verify_panel(
         date.fromisoformat(path.stem.removeprefix("date=")): path.resolve()
         for path in root.glob("year=*/date=*.parquet")
     }
-    decisions = sorted(day for day in market if protocol.panel_start <= day <= protocol.panel_end)
-    next_session = min((day for day in market if day > protocol.panel_end), default=None)
+    decisions = sorted(day for day in market if panel_start <= day <= panel_end)
+    next_session = min((day for day in market if day > panel_end), default=None)
     if (
         not decisions
         or next_session is None

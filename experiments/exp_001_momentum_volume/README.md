@@ -45,3 +45,5 @@ the paired 95% bootstrap interval versus five-session equal weight lies
 entirely above zero (5,000 circular resamples of three consecutive blocks).
 Predefine and apply the same mark policy to both books before opening the
 holdout. This is a proposed protocol, not a result.
+
+See the [EXP-002 prospective runner and locked protocol](../exp_002_rebalance_cadence/README.md).
