@@ -59,6 +59,8 @@ Data is stored under `data/raw/provider=<provider>/interval=1d/`. The `data/` di
 See [docs/data-sources.md](docs/data-sources.md) for source details, usage, data semantics, reconciliation, and licensing.
 See [docs/security-identity.md](docs/security-identity.md) for NSE identity
 observations, status snapshots, symbol transitions, and exact-date resolution.
+See [docs/nse-all-series-ingestion.md](docs/nse-all-series-ingestion.md) for
+historical official NSE CM ingestion across all published series.
 
 ## Repository layout
 

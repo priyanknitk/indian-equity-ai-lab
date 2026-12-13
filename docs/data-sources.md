@@ -25,6 +25,15 @@ For daily verification and incremental updates, the project can download the off
 
 The direct downloader currently supports the CM-UDiFF schema from 2024-07-08 onward. Older dates should be backfilled from TejHQ. It imports NSE EQ series only and rejects malformed or invalid OHLCV rows.
 
+## Historical NSE CM all-series source
+
+The separate `nse_cm_all_series` provider preserves every series published in
+official legacy and CM-UDiFF Bhavcopy archives. It stores immutable source
+archives and normalized date-partitioned Parquet without changing the TejHQ or
+existing `nse_bhavcopy` datasets. See
+[Historical NSE CM all-series ingestion](nse-all-series-ingestion.md) for the
+schema matrix, storage layout and commands.
+
 ## Market-row identity fields
 
 Normalized daily market rows always contain the required OHLCV columns
