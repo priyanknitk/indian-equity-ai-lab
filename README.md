@@ -60,7 +60,9 @@ See [docs/data-sources.md](docs/data-sources.md) for source details, usage, data
 See [docs/security-identity.md](docs/security-identity.md) for NSE identity
 observations, status snapshots, symbol transitions, and exact-date resolution.
 See [docs/nse-all-series-ingestion.md](docs/nse-all-series-ingestion.md) for
-historical official NSE CM ingestion across all published series.
+historical official NSE CM ingestion across all published series. See
+[docs/nse-cm-quality-audit.md](docs/nse-cm-quality-audit.md) for the read-only
+coverage, warning, identity and provenance audit.
 
 ## Repository layout
 

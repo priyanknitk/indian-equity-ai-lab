@@ -9,6 +9,7 @@ from pathlib import Path
 import typer
 from rich import print
 
+from indian_equity_ai.data_quality.nse_cm_audit import run_nse_cm_quality_audit
 from indian_equity_ai.data_quality.reconciliation import reconcile_providers
 from indian_equity_ai.ingestion.nse_bhavcopy import fetch_nse_bhavcopy
 from indian_equity_ai.ingestion.nse_calendar import is_nse_session_candidate
@@ -160,6 +161,11 @@ NSE_CM_SUMMARY_OPTION = typer.Option(
 )
 NSE_CM_INPUT_OPTION = typer.Option(
     None, "--input", help="Optional local NSE CM CSV/CSV.GZ/ZIP archive"
+)
+NSE_CM_QUALITY_OUTPUT_OPTION = typer.Option(
+    Path("data/nse_cm_quality_audit"),
+    "--output-dir",
+    help="Directory for all-series coverage, warning, identity and integrity reports",
 )
 
 CORPORATE_ACTIONS_RESOLUTION_INPUT_OPTION = typer.Option(
@@ -838,6 +844,37 @@ def ingest(
         ),
     )
     print(f"[bold green]Completed:[/bold green] {len(results)} symbol datasets")
+
+
+@app.command("audit-nse-cm-quality")
+def audit_nse_cm_quality_command(
+    data_dir: Path = NSE_CM_DATA_DIR_OPTION,
+    archive_dir: Path = NSE_CM_ARCHIVE_DIR_OPTION,
+    output_dir: Path = NSE_CM_QUALITY_OUTPUT_OPTION,
+) -> None:
+    """Audit NSE CM all-series Parquet coverage and source integrity."""
+    summary = run_nse_cm_quality_audit(data_dir, archive_dir, output_dir)
+    print("[bold]NSE CM all-series data-quality audit[/bold]")
+    print(
+        f"Parquet files: {summary['parquet_files_read']} / "
+        f"{summary['parquet_files_found']}"
+    )
+    print(f"Rows: {summary['rows']}")
+    print(
+        f"Dates: {summary['distinct_observed_dates']} "
+        f"({summary['first_observation']} through {summary['last_observation']})"
+    )
+    print(
+        f"Symbols: {summary['distinct_symbols']}; ISINs: {summary['distinct_isins']}; "
+        f"series: {summary['distinct_series']}"
+    )
+    print(f"Rows with warnings: {summary['rows_with_warnings']}")
+    print(
+        "Exact-date identity conflicts: "
+        f"{summary['exact_date_symbol_series_isin_conflicts']}"
+    )
+    print(f"Integrity issues: {summary['integrity_issue_count']}")
+    print(f"Reports: {output_dir}")
 
 
 if __name__ == "__main__":
