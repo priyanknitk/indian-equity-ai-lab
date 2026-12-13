@@ -3,6 +3,7 @@
 import csv
 import json
 import math
+from bisect import bisect_right
 from datetime import date
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from indian_equity_ai.reference.corporate_actions import (
 )
 
 ALL_SERIES_PROVIDER = "nse_cm_all_series"
+MAX_PREVIOUS_SESSION_GAP = 1
 BAR_COLUMNS = [
     "date", "symbol", "series", "isin", "exchange_instrument_id",
     "open", "high", "low", "close", "volume",
@@ -47,6 +49,24 @@ def _empty_market() -> pl.DataFrame:
         "open": pl.Float64, "high": pl.Float64, "low": pl.Float64,
         "close": pl.Float64, "volume": pl.Int64,
     })
+
+
+def _load_nse_session_dates(data_dir: Path) -> list[date]:
+    """Read published NSE session dates from the all-series date partitions.
+
+    Each partition represents a date for which the exchange published a CM
+    Bhavcopy. This naturally accounts for weekends, holidays and exceptional
+    weekend sessions without treating every weekday as a trading session.
+    """
+    provider_dir = data_dir / f"provider={ALL_SERIES_PROVIDER}" / "interval=1d"
+    sessions: set[date] = set()
+    for path in provider_dir.glob("year=*/date=*.parquet"):
+        date_text = path.stem.removeprefix("date=")
+        try:
+            sessions.add(date.fromisoformat(date_text))
+        except ValueError:
+            continue
+    return sorted(sessions)
 
 
 def _load_symbol_bars(data_dir: Path, provider: str, symbol: str) -> pl.DataFrame | None:
@@ -217,6 +237,9 @@ def build_corporate_action_adjustment_audit(
         _load_all_series_candidate_bars(data_dir, selected_actions, resolutions)
         if provider == ALL_SERIES_PROVIDER else None
     )
+    nse_session_dates = (
+        _load_nse_session_dates(data_dir) if provider == ALL_SERIES_PROVIDER else []
+    )
     symbol_cache: dict[str, pl.DataFrame | None] = {}
     rows: list[dict[str, object]] = []
     identity_methods: dict[str, int] = {}
@@ -241,6 +264,8 @@ def build_corporate_action_adjustment_audit(
             "ex_date_isin": "", "ex_date_open": None, "ex_date_high": None,
             "ex_date_low": None, "ex_date_close": None, "ex_date_volume": None,
             "calendar_days_from_previous_bar": None,
+            "observed_nse_sessions_since_previous_bar": None,
+            "previous_bar_freshness_status": "unavailable",
             "observed_open_previous_close_ratio": None,
             "observed_close_previous_close_ratio": None,
             "open_ratio_deviation_pct": None, "close_ratio_deviation_pct": None,
@@ -345,6 +370,15 @@ def build_corporate_action_adjustment_audit(
         row["previous_bar_isin"] = previous_record.get("isin") or ""
         row["previous_close"] = previous_close
         row["calendar_days_from_previous_bar"] = (action.ex_date - previous_record["date"]).days
+        if nse_session_dates:
+            session_gap = (
+                bisect_right(nse_session_dates, action.ex_date)
+                - bisect_right(nse_session_dates, previous_record["date"])
+            )
+            row["observed_nse_sessions_since_previous_bar"] = session_gap
+            row["previous_bar_freshness_status"] = (
+                "stale" if session_gap > MAX_PREVIOUS_SESSION_GAP else "within_observed_limit"
+            )
         if ex_record is None:
             row["audit_status"] = "missing_ex_date_bar"
             rows.append(row)
@@ -379,6 +413,19 @@ def build_corporate_action_adjustment_audit(
             row["previous_bar_identity_match"] = method
         else:
             row["previous_bar_identity_match"] = "provider_symbol_dataset"
+        if (
+            provider == ALL_SERIES_PROVIDER
+            and row["observed_nse_sessions_since_previous_bar"] is not None
+            and int(row["observed_nse_sessions_since_previous_bar"]) > MAX_PREVIOUS_SESSION_GAP
+        ):
+            row["audit_status"] = "stale_previous_bar"
+            row["interpretation"] = (
+                "The latest identity-eligible predecessor is separated from the "
+                "ex-date by more than one published NSE CM session; it is retained "
+                "as diagnostic evidence but is not used for price-ratio review."
+            )
+            rows.append(row)
+            continue
         expected = row["expected_post_pre_price_ratio"]
         ex_open = _number(ex_record.get("open"))
         ex_close = _number(ex_record.get("close"))
@@ -407,6 +454,8 @@ def build_corporate_action_adjustment_audit(
             "raw_ohlcv_modified": False, "corporate_action_records_modified": False,
             "automatic_ratio_correction": False, "price_continuity_is_proof_of_correctness": False,
             "previous_bar_selection": "latest eligible predecessor strictly before ex-date",
+            "predecessor_freshness": "stale when more than one locally observed published NSE CM session occurs after the predecessor through the ex-date; one or fewer observed sessions is not proof of complete calendar coverage",
+            "session_calendar_source": "dates represented by local nse_cm_all_series date partitions",
             "different_predecessor_isin": "accepted only when the exact ex-date Bhavcopy row confirms the single exchange instrument ID retained by that event exact-date resolution; ID and series must match on the predecessor row",
             "ex_date_reporting": "exact ex-date evidence is populated independently before predecessor availability is evaluated",
             "expected_price_scale": "1 / shares_per_old_share",
@@ -432,7 +481,8 @@ def write_corporate_action_adjustment_audit(
         "previous_bar_identity_match", "previous_close",
         "ex_date_symbol", "ex_date_series", "ex_date_isin", "ex_date_open",
         "ex_date_high", "ex_date_low", "ex_date_close", "ex_date_volume",
-        "calendar_days_from_previous_bar", "observed_open_previous_close_ratio",
+        "calendar_days_from_previous_bar", "observed_nse_sessions_since_previous_bar",
+        "previous_bar_freshness_status", "observed_open_previous_close_ratio",
         "observed_close_previous_close_ratio", "open_ratio_deviation_pct",
         "close_ratio_deviation_pct", "audit_status", "interpretation",
         "action_source", "action_source_url",
@@ -510,6 +560,8 @@ def run_corporate_action_adjustment_comparison(
             "baseline_previous_bar_date": baseline.get("previous_bar_date", ""),
             "candidate_previous_bar_date": candidate.get("previous_bar_date", ""),
             "candidate_previous_bar_identity_match": candidate.get("previous_bar_identity_match", ""),
+            "candidate_observed_nse_sessions_since_previous_bar": candidate.get("observed_nse_sessions_since_previous_bar"),
+            "candidate_previous_bar_freshness_status": candidate.get("previous_bar_freshness_status", "unavailable"),
             "baseline_close_ratio_deviation_pct": baseline.get("close_ratio_deviation_pct"),
             "candidate_close_ratio_deviation_pct": candidate.get("close_ratio_deviation_pct"),
             "newly_ready_for_review": (
@@ -524,6 +576,8 @@ def run_corporate_action_adjustment_comparison(
         "candidate_status", "candidate_identity_match",
         "baseline_previous_bar_date", "candidate_previous_bar_date",
         "candidate_previous_bar_identity_match",
+        "candidate_observed_nse_sessions_since_previous_bar",
+        "candidate_previous_bar_freshness_status",
         "baseline_close_ratio_deviation_pct", "candidate_close_ratio_deviation_pct",
         "newly_ready_for_review",
     ]
