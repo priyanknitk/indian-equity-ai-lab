@@ -136,13 +136,16 @@ def _write_all_series_day(root, day, rows):
         / f"year={day[:4]}" / f"date={day}.parquet"
     )
     partition.parent.mkdir(parents=True, exist_ok=True)
-    pl.DataFrame(rows, schema_overrides={"isin": pl.String}).write_parquet(partition)
+    pl.DataFrame(
+        rows, schema_overrides={"isin": pl.String, "exchange_instrument_id": pl.String}
+    ).write_parquet(partition)
 
 
-def _all_series_row(day, symbol, series, isin, close):
+def _all_series_row(day, symbol, series, isin, close, exchange_instrument_id=None):
     return {
         "date": date.fromisoformat(day), "symbol": symbol, "series": series,
-        "isin": isin, "open": close, "high": close + 1, "low": close - 1,
+        "isin": isin, "exchange_instrument_id": exchange_instrument_id,
+        "open": close, "high": close + 1, "low": close - 1,
         "close": close, "volume": 1000,
     }
 
@@ -277,3 +280,104 @@ def test_provider_comparison_reports_events_recovered_by_all_series_data(tmp_pat
     assert summary["newly_ready_for_review"] == 1
     comparison = pl.read_csv(tmp_path / "comparison" / "provider_comparison.csv")
     assert comparison["newly_ready_for_review"][0]
+
+
+def test_all_series_audit_accepts_different_predecessor_isin_with_event_scoped_instrument_id(tmp_path):
+    _write_all_series_day(tmp_path, "2024-01-01", [
+        _all_series_row(
+            "2024-01-01", "OLD", "SM", "INE000B01000", 100.0, "12345"
+        ),
+    ])
+    _write_all_series_day(tmp_path, "2024-01-02", [
+        _all_series_row(
+            "2024-01-02", "NEW", "SM", "INE000A01000", 51.0, "12345"
+        ),
+    ])
+    event, resolution = _all_series_event_and_resolution()
+    resolution = CorporateActionIdentityResolution(
+        event_id=resolution.event_id,
+        symbol=resolution.symbol,
+        resolved_symbol=resolution.resolved_symbol,
+        series=resolution.series,
+        isin=resolution.isin,
+        action_type=resolution.action_type,
+        ex_date=resolution.ex_date,
+        resolution_status=resolution.resolution_status,
+        reason=resolution.reason,
+        exchange_instrument_ids=("12345",),
+    )
+
+    rows, _ = build_corporate_action_adjustment_audit(
+        [event], [resolution], tmp_path, "nse_cm_all_series"
+    )
+
+    assert rows[0]["audit_status"] == "ready_for_review"
+    assert rows[0]["previous_bar_isin"] == "INE000B01000"
+    assert rows[0]["ex_date_isin"] == "INE000A01000"
+    assert rows[0]["previous_bar_identity_match"] == "event_instrument_id_and_series"
+    assert rows[0]["previous_close"] == 100.0
+    assert rows[0]["ex_date_close"] == 51.0
+
+
+def test_all_series_audit_rejects_different_predecessor_isin_without_matching_event_id(tmp_path):
+    _write_all_series_day(tmp_path, "2024-01-01", [
+        _all_series_row(
+            "2024-01-01", "NEW", "SM", "INE000B01000", 100.0, "99999"
+        ),
+    ])
+    _write_all_series_day(tmp_path, "2024-01-02", [
+        _all_series_row(
+            "2024-01-02", "NEW", "SM", "INE000A01000", 51.0, "12345"
+        ),
+    ])
+    event, resolution = _all_series_event_and_resolution()
+    resolution = CorporateActionIdentityResolution(
+        event_id=resolution.event_id,
+        symbol=resolution.symbol,
+        resolved_symbol=resolution.resolved_symbol,
+        series=resolution.series,
+        isin=resolution.isin,
+        action_type=resolution.action_type,
+        ex_date=resolution.ex_date,
+        resolution_status=resolution.resolution_status,
+        reason=resolution.reason,
+        exchange_instrument_ids=("12345",),
+    )
+
+    rows, _ = build_corporate_action_adjustment_audit(
+        [event], [resolution], tmp_path, "nse_cm_all_series"
+    )
+
+    assert rows[0]["audit_status"] == "missing_previous_bar"
+    assert rows[0]["ex_date_close"] == 51.0
+
+
+def test_all_series_audit_retains_ex_date_fields_when_previous_bar_is_missing(tmp_path):
+    _write_all_series_day(tmp_path, "2024-01-02", [
+        _all_series_row(
+            "2024-01-02", "NEW", "SM", "INE000A01000", 51.0, "12345"
+        ),
+    ])
+    event, resolution = _all_series_event_and_resolution()
+    resolution = CorporateActionIdentityResolution(
+        event_id=resolution.event_id,
+        symbol=resolution.symbol,
+        resolved_symbol=resolution.resolved_symbol,
+        series=resolution.series,
+        isin=resolution.isin,
+        action_type=resolution.action_type,
+        ex_date=resolution.ex_date,
+        resolution_status=resolution.resolution_status,
+        reason=resolution.reason,
+        exchange_instrument_ids=("12345",),
+    )
+
+    rows, _ = build_corporate_action_adjustment_audit(
+        [event], [resolution], tmp_path, "nse_cm_all_series"
+    )
+
+    assert rows[0]["audit_status"] == "missing_previous_bar"
+    assert rows[0]["ex_date_symbol"] == "NEW"
+    assert rows[0]["ex_date_series"] == "SM"
+    assert rows[0]["ex_date_isin"] == "INE000A01000"
+    assert rows[0]["ex_date_close"] == 51.0
