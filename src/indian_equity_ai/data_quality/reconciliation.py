@@ -1,0 +1,120 @@
+"""Cross-source OHLCV reconciliation and dataset freshness checks."""
+
+import json
+from datetime import date
+from pathlib import Path
+
+import polars as pl
+
+OHLCV_COLUMNS = ("open", "high", "low", "close", "volume")
+
+
+def _load_provider(root: Path, provider: str) -> pl.DataFrame:
+    pattern = root / f"provider={provider}" / "interval=1d" / "symbol=*.parquet"
+    files = sorted(pattern.parent.glob(pattern.name))
+    if not files:
+        raise FileNotFoundError(f"No Parquet datasets found for provider={provider} under {root}")
+    frames = [pl.read_parquet(path) for path in files]
+    return pl.concat(frames, how="vertical_relaxed").unique(
+        subset=["date", "symbol"], keep="last"
+    ).sort(["symbol", "date"])
+
+
+def reconcile_providers(
+    data_dir: Path,
+    left_provider: str = "tejhq",
+    right_provider: str = "nse_bhavcopy",
+    output_dir: Path = Path("data/reconciliation"),
+    absolute_tolerance: float = 0.01,
+    relative_tolerance: float = 1e-6,
+    max_lag_days: int = 4,
+) -> tuple[dict, pl.DataFrame]:
+    """Compare date/symbol rows, report missing bars, value differences and freshness."""
+    if left_provider == right_provider:
+        raise ValueError("Choose two different providers")
+    if absolute_tolerance < 0 or relative_tolerance < 0 or max_lag_days < 0:
+        raise ValueError("Tolerances and max_lag_days must be non-negative")
+
+    left = _load_provider(data_dir, left_provider)
+    right = _load_provider(data_dir, right_provider)
+    keys = ["date", "symbol"]
+    left = left.select(*keys, *OHLCV_COLUMNS)
+    right = right.select(
+        *keys, *[pl.col(column).alias(f"{column}_right") for column in OHLCV_COLUMNS]
+    )
+
+    joined = left.join(right, on=keys, how="full", coalesce=True)
+    left_present = pl.col("close").is_not_null()
+    right_present = pl.col("close_right").is_not_null()
+
+    mismatch_checks = []
+    for column in OHLCV_COLUMNS:
+        lhs = pl.col(column)
+        rhs = pl.col(f"{column}_right")
+        if column == "volume":
+            mismatch_checks.append(lhs != rhs)
+        else:
+            allowed = absolute_tolerance + relative_tolerance * pl.max_horizontal(
+                lhs.abs(), rhs.abs()
+            )
+            mismatch_checks.append((lhs - rhs).abs() > allowed)
+
+    joined = joined.with_columns(
+        pl.when(~left_present & right_present)
+        .then(pl.lit("missing_left"))
+        .when(left_present & ~right_present)
+        .then(pl.lit("missing_right"))
+        .when(pl.any_horizontal(*mismatch_checks))
+        .then(pl.lit("value_mismatch"))
+        .otherwise(pl.lit("match"))
+        .alias("status")
+    ).sort(["date", "symbol"])
+
+    issues = joined.filter(pl.col("status") != "match")
+    left_latest = left["date"].max()
+    right_latest = right["date"].max()
+    reference_latest = max(left_latest, right_latest)
+    left_lag = (reference_latest - left_latest).days
+    right_lag = (reference_latest - right_latest).days
+
+    def provider_stats(frame: pl.DataFrame, latest: date, lag: int) -> dict:
+        return {
+            "rows": frame.height,
+            "symbols": frame["symbol"].n_unique(),
+            "first_date": str(frame["date"].min()),
+            "latest_date": str(latest),
+            "lag_calendar_days_vs_latest_source": lag,
+            "stale": lag > max_lag_days,
+        }
+
+    counts = {
+        status: issues.filter(pl.col("status") == status).height
+        for status in ("missing_left", "missing_right", "value_mismatch")
+    }
+    summary = {
+        "schema_version": 1,
+        "left_provider": left_provider,
+        "right_provider": right_provider,
+        "compared_rows": joined.height,
+        "matching_rows": joined.filter(pl.col("status") == "match").height,
+        "issue_rows": issues.height,
+        "issue_counts": counts,
+        "reference_latest_date": str(reference_latest),
+        "max_lag_days": max_lag_days,
+        "freshness": {
+            left_provider: provider_stats(left, left_latest, left_lag),
+            right_provider: provider_stats(right, right_latest, right_lag),
+        },
+        "generated_for_date": date.today().isoformat(),
+        "interpretation": (
+            "A missing row is a source coverage difference, not automatically a bad price. "
+            "TejHQ and NSE Bhavcopy share the same underlying exchange publication."
+        ),
+    }
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    issues.write_parquet(output_dir / "issues.parquet", compression="zstd")
+    (output_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    )
+    return summary, issues
