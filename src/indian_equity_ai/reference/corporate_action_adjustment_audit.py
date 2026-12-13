@@ -7,9 +7,16 @@ from pathlib import Path
 
 import polars as pl
 
-from indian_equity_ai.reference.corporate_action_gap_audit import (\n    read_corporate_action_resolution_csv,\n)
-from indian_equity_ai.reference.corporate_action_resolution import (\n    CorporateActionIdentityResolution,\n)
-from indian_equity_ai.reference.corporate_actions import (\n    CorporateAction,\n    read_corporate_actions_csv,\n)
+from indian_equity_ai.reference.corporate_action_gap_audit import (
+    read_corporate_action_resolution_csv,
+)
+from indian_equity_ai.reference.corporate_action_resolution import (
+    CorporateActionIdentityResolution,
+)
+from indian_equity_ai.reference.corporate_actions import (
+    CorporateAction,
+    read_corporate_actions_csv,
+)
 
 ALL_SERIES_PROVIDER = "nse_cm_all_series"
 BAR_COLUMNS = ["date", "symbol", "series", "isin", "open", "high", "low", "close", "volume"]
