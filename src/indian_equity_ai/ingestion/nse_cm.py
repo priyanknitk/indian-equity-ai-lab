@@ -409,7 +409,8 @@ def _common_legacy_row(
 ) -> dict[str, object]:
     del source_row_number, source_row_sha256
     trading_date = _date_value(
-        row.get("TIMESTAMP", ""), ("%d-%b-%Y", "%d-%B-%Y", "%Y-%m-%d")
+        row.get("TIMESTAMP", ""),
+        ("%d-%b-%Y", "%d-%B-%Y", "%d-%b-%y", "%d-%B-%y", "%Y-%m-%d"),
     )
     warnings: list[str] = []
     values = {

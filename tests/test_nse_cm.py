@@ -96,6 +96,25 @@ def test_parse_legacy_v1_preserves_missing_identity_as_null(tmp_path):
     assert row["validation_status"] == "ok"
 
 
+def test_parse_legacy_two_digit_year(tmp_path):
+    day = date(2020, 7, 13)
+    source = _zip_csv(
+        tmp_path / "legacy-two-digit-year.zip",
+        _legacy_csv(
+            True,
+            ["ABC,EQ,10,11,9,10.5,10.4,10,100,1050,13-Jul-20,5,INE000A01001,"],
+        ),
+    )
+
+    frame, summary = nse_cm.parse_nse_cm_archive(
+        _archive(source, day, "legacy_auto")
+    )
+
+    assert summary["raw_rows"] == 1
+    assert frame["date"].item() == day
+    assert frame["validation_status"].item() == "ok"
+
+
 def test_parse_legacy_v2_and_udiff_preserve_all_series(tmp_path):
     legacy_day = date(2024, 7, 5)
     legacy = _zip_csv(
