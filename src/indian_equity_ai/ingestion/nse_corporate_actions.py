@@ -21,7 +21,7 @@ NSE_SOURCE = "NSE corporate actions CSV export"
 _CANONICAL_FIELDS = [
     "symbol", "isin", "action_type", "ex_date", "announcement_date",
     "record_date", "shares_per_old_share", "cash_amount", "purpose",
-    "source", "source_url",
+    "source", "source_url", "retrieved_on",
 ]
 
 
@@ -158,8 +158,9 @@ def read_nse_corporate_actions_csv(
                     shares_per_old_share=ratio,
                     cash_amount=cash,
                     purpose=purpose,
-                    source=f"{NSE_SOURCE} retrieved {retrieval_date.isoformat()}",
+                    source=NSE_SOURCE,
                     source_url=source_url,
+                    retrieved_on=retrieval_date,
                 )
             except ValueError as exc:
                 skipped += 1
@@ -200,4 +201,7 @@ def write_canonical_corporate_actions_csv(
                 "purpose": action.purpose,
                 "source": action.source,
                 "source_url": action.source_url,
+                "retrieved_on": (
+                    action.retrieved_on.isoformat() if action.retrieved_on else ""
+                ),
             })
