@@ -36,3 +36,6 @@ Point-in-time universe construction is a derived, policy-driven layer. It uses
 exact-date status evidence and keeps market availability and tradability
 separate from membership. See
 [Point-in-time investable universe](point-in-time-universe.md).
+
+The [systematic swing trading proposal](swing-trading-proposal.md) describes
+an additive evidence and execution path without changing these contracts.
