@@ -102,12 +102,12 @@ def test_event_id_is_stable_across_download_dates(tmp_path):
 def test_classifies_interest_and_buyback_purpose_variants(tmp_path):
     source = tmp_path / "nse.csv"
     source.write_text(
-        "Symbol,Purpose,Ex-Date,Record Date\\n"
-        "ABC,Interest Payment,01-Jan-2025,01-Jan-2025\\n"
-        "DEF,Buyback,02-Jan-2025,02-Jan-2025\\n"
-        "GHI,Buy Back,03-Jan-2025,03-Jan-2025\\n"
-        "JKL,Buy-Back,04-Jan-2025,04-Jan-2025\\n"
-        "MNO,Demerger,05-Jan-2025,05-Jan-2025\\n",
+        "Symbol,Purpose,Ex-Date,Record Date\n"
+        "ABC,Interest Payment,01-Jan-2025,01-Jan-2025\n"
+        "DEF,Buyback,02-Jan-2025,02-Jan-2025\n"
+        "GHI,Buy Back,03-Jan-2025,03-Jan-2025\n"
+        "JKL,Buy-Back,04-Jan-2025,04-Jan-2025\n"
+        "MNO,Demerger,05-Jan-2025,05-Jan-2025\n",
         encoding="utf-8",
     )
 
