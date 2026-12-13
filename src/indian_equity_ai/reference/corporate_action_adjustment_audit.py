@@ -96,7 +96,7 @@ def _load_all_series_candidate_bars(
     for item in predicates[1:]:
         predicate = predicate | item
     return (
-        pl.scan_parquet(str(provider_dir / "year=*" / "date=*.parquet"))
+        pl.scan_parquet(\n            str(provider_dir / "year=*" / "date=*.parquet"),\n            hive_partitioning=False,\n        )
         .select(BAR_COLUMNS)
         .filter(predicate)
         .with_columns(pl.col("date").cast(pl.Date, strict=False))
@@ -318,4 +318,100 @@ def run_corporate_action_adjustment_audit(
     resolutions = read_corporate_action_resolution_csv(resolutions_path)
     rows, summary = build_corporate_action_adjustment_audit(actions, resolutions, data_dir, provider)
     write_corporate_action_adjustment_audit(rows, summary, output_dir)
+    return summary
+
+
+def run_corporate_action_adjustment_comparison(
+    actions_path: Path,
+    resolutions_path: Path,
+    data_dir: Path,
+    output_dir: Path,
+    baseline_provider: str = "tejhq",
+    candidate_provider: str = ALL_SERIES_PROVIDER,
+) -> dict[str, object]:
+    """Run both providers against identical actions/resolutions and compare outcomes."""
+    actions = read_corporate_actions_csv(actions_path)
+    resolutions = read_corporate_action_resolution_csv(resolutions_path)
+    baseline_rows, baseline_summary = build_corporate_action_adjustment_audit(
+        actions, resolutions, data_dir, baseline_provider
+    )
+    candidate_rows, candidate_summary = build_corporate_action_adjustment_audit(
+        actions, resolutions, data_dir, candidate_provider
+    )
+    write_corporate_action_adjustment_audit(
+        baseline_rows, baseline_summary, output_dir / baseline_provider
+    )
+    write_corporate_action_adjustment_audit(
+        candidate_rows, candidate_summary, output_dir / candidate_provider
+    )
+    baseline_by_id = {str(row["event_id"]): row for row in baseline_rows}
+    candidate_by_id = {str(row["event_id"]): row for row in candidate_rows}
+    comparison_rows: list[dict[str, object]] = []
+    transitions: dict[str, int] = {}
+    recovered: dict[str, int] = {}
+    for event_id, baseline in baseline_by_id.items():
+        candidate = candidate_by_id.get(event_id)
+        if candidate is None:
+            continue
+        old_status = str(baseline["audit_status"])
+        new_status = str(candidate["audit_status"])
+        transition = f"{old_status} -> {new_status}"
+        transitions[transition] = transitions.get(transition, 0) + 1
+        if old_status in {"missing_symbol_dataset", "missing_series_dataset", "missing_ex_date_bar"} and new_status == "ready_for_review":
+            recovered[old_status] = recovered.get(old_status, 0) + 1
+        comparison_rows.append({
+            "event_id": event_id,
+            "symbol": baseline["symbol"],
+            "series": baseline["series"],
+            "isin": baseline["isin"],
+            "ex_date": baseline["ex_date"],
+            "baseline_provider": baseline_provider,
+            "baseline_status": old_status,
+            "candidate_provider": candidate_provider,
+            "candidate_status": new_status,
+            "candidate_identity_match": candidate.get("market_identity_match", ""),
+            "baseline_previous_bar_date": baseline.get("previous_bar_date", ""),
+            "candidate_previous_bar_date": candidate.get("previous_bar_date", ""),
+            "baseline_close_ratio_deviation_pct": baseline.get("close_ratio_deviation_pct"),
+            "candidate_close_ratio_deviation_pct": candidate.get("close_ratio_deviation_pct"),
+            "newly_ready_for_review": (
+                old_status != "ready_for_review" and new_status == "ready_for_review"
+            ),
+        })
+    output_dir.mkdir(parents=True, exist_ok=True)
+    comparison_path = output_dir / "provider_comparison.csv"
+    fields = list(comparison_rows[0]) if comparison_rows else [
+        "event_id", "symbol", "series", "isin", "ex_date",
+        "baseline_provider", "baseline_status", "candidate_provider",
+        "candidate_status", "candidate_identity_match",
+        "baseline_previous_bar_date", "candidate_previous_bar_date",
+        "baseline_close_ratio_deviation_pct", "candidate_close_ratio_deviation_pct",
+        "newly_ready_for_review",
+    ]
+    with comparison_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(comparison_rows)
+    summary: dict[str, object] = {
+        "baseline_provider": baseline_provider,
+        "candidate_provider": candidate_provider,
+        "total_compared_events": len(comparison_rows),
+        "baseline_audit_status_counts": baseline_summary["audit_status_counts"],
+        "candidate_audit_status_counts": candidate_summary["audit_status_counts"],
+        "status_transitions": dict(sorted(transitions.items())),
+        "recovered_to_ready_for_review_by_baseline_status": dict(sorted(recovered.items())),
+        "newly_ready_for_review": sum(
+            bool(row["newly_ready_for_review"]) for row in comparison_rows
+        ),
+        "comparison_csv": str(comparison_path),
+        "policy": {
+            "same_corporate_actions_and_resolutions": True,
+            "raw_ohlcv_modified": False,
+            "provider_prices_mixed": False,
+            "ratio_deviations_are_diagnostic_only": True,
+        },
+    }
+    (output_dir / "comparison_summary.json").write_text(
+        json.dumps(summary, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+    )
     return summary
