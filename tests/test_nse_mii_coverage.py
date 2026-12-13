@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 from datetime import UTC, date, datetime
 
 import pytest
