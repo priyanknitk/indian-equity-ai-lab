@@ -83,15 +83,19 @@ def reconcile_providers(
     ).sort(["date", "symbol"])
     issues = joined.filter(pl.col("status") != "match")
 
+    today = date.today()
+
     def provider_stats(frame: pl.DataFrame, latest: date) -> dict:
-        lag = (reference_latest - latest).days
+        lag_vs_peer = (reference_latest - latest).days
+        age_days = (today - latest).days
         return {
             "rows": frame.height,
             "symbols": frame["symbol"].n_unique(),
             "first_date": str(frame["date"].min()),
             "latest_date": str(latest),
-            "lag_calendar_days_vs_latest_source": lag,
-            "stale": lag > max_lag_days,
+            "lag_calendar_days_vs_latest_source": lag_vs_peer,
+            "age_calendar_days": age_days,
+            "stale": age_days > max_lag_days,
         }
 
     counts = {
@@ -113,7 +117,7 @@ def reconcile_providers(
             left_provider: provider_stats(left_all, left_latest),
             right_provider: provider_stats(right_all, right_latest),
         },
-        "generated_for_date": date.today().isoformat(),
+        "generated_for_date": today.isoformat(),
         "interpretation": (
             "Missing rows are coverage differences, not automatically bad prices. "
             "Comparison defaults to overlapping date coverage. TejHQ and NSE Bhavcopy "
