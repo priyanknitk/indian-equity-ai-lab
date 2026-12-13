@@ -65,6 +65,9 @@ def test_manifest_rejects_tampered_bytes_and_naive_receipt(tmp_path):
     version["publication"]["at"] = "1738333800"
     with pytest.raises(ValueError, match="Invalid isoformat"):
         load_evidence_versions(_manifest(tmp_path, version))
+    version["publication"]["at"] = 1738333800
+    with pytest.raises(ValueError, match="ISO timestamp"):
+        load_evidence_versions(_manifest(tmp_path, version))
     version["publication"]["at"] = CUTOFF.isoformat()
     (tmp_path / "payload").write_text("changed")
     with pytest.raises(ValueError, match="SHA-256 mismatch"):

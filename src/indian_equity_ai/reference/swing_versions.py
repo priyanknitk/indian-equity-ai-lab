@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic_core import PydanticCustomError
 
 EvidenceKind = Literal[
     "mii", "bhavcopy", "instrument_class", "corporate_actions", "opening_restrictions",
@@ -26,7 +27,9 @@ class Receipt(BaseModel):
     @classmethod
     def explicit_offset(cls, value: object) -> datetime:
         if not isinstance(value, str):
-            raise ValueError("Receipt requires an ISO timestamp with a timezone offset")
+            raise PydanticCustomError(
+                "receipt_timestamp_type", "Receipt requires an ISO timestamp with a timezone offset"
+            )
         return datetime.fromisoformat(value)
 
 
