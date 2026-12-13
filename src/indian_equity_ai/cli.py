@@ -42,6 +42,7 @@ from indian_equity_ai.ingestion.tejhq import TejHQHistoricalProvider
 from indian_equity_ai.ingestion.upstox import UpstoxHistoricalProvider
 from indian_equity_ai.reference.corporate_action_adjustment_audit import (
     run_corporate_action_adjustment_audit,
+    run_corporate_action_adjustment_comparison,
 )
 from indian_equity_ai.reference.corporate_action_gap_audit import (
     build_corporate_action_identity_gap_audit,
@@ -230,7 +231,7 @@ CORPORATE_ACTION_ADJUSTMENT_RESOLUTIONS_OPTION = typer.Option(
 CORPORATE_ACTION_ADJUSTMENT_DATA_OPTION = typer.Option(
     Path("data/raw"),
     "--data-dir",
-    help="Root directory containing provider=*/interval=1d/symbol=*.parquet",
+    help="Root directory containing provider market datasets (symbol or date partitions)",
 )
 CORPORATE_ACTION_ADJUSTMENT_PROVIDER_OPTION = typer.Option(
     "tejhq", "--provider", help="Stored provider directory name (default: tejhq)"
@@ -239,6 +240,11 @@ CORPORATE_ACTION_ADJUSTMENT_OUTPUT_OPTION = typer.Option(
     Path("data/corporate_action_adjustment_audit"),
     "--output-dir",
     help="Directory for event-level CSV and summary.json",
+)
+CORPORATE_ACTION_COMPARISON_OUTPUT_OPTION = typer.Option(
+    Path("data/corporate_action_adjustment_comparison"),
+    "--output-dir",
+    help="Directory for provider-specific audits and comparison reports",
 )
 
 def _read_symbols(path: Path) -> list[str]:
@@ -748,6 +754,41 @@ def audit_corporate_action_adjustments_command(
     print(f"Detailed audit: {output_dir / 'corporate_action_adjustment_audit.csv'}")
     print(f"Summary: {output_dir / 'summary.json'}")
     print("[yellow]Price-ratio deviations are diagnostic only; no automatic corrections are made.[/yellow]")
+
+
+@app.command("compare-corporate-action-adjustments")
+def compare_corporate_action_adjustments_command(
+    actions_file: Path = CORPORATE_ACTION_ADJUSTMENT_ACTIONS_OPTION,
+    resolutions_file: Path = CORPORATE_ACTION_ADJUSTMENT_RESOLUTIONS_OPTION,
+    data_dir: Path = CORPORATE_ACTION_ADJUSTMENT_DATA_OPTION,
+    baseline_provider: str = typer.Option(
+        "tejhq", "--baseline-provider", help="Existing symbol-partitioned baseline provider"
+    ),
+    candidate_provider: str = typer.Option(
+        "nse_cm_all_series", "--candidate-provider",
+        help="Series-aware date-partitioned provider to compare",
+    ),
+    output_dir: Path = CORPORATE_ACTION_COMPARISON_OUTPUT_OPTION,
+) -> None:
+    """Compare corporate-action audit coverage across two market-data providers."""
+    if not actions_file.exists():
+        raise typer.BadParameter(f"Corporate-actions file not found: {actions_file}")
+    if not resolutions_file.exists():
+        raise typer.BadParameter(f"Identity resolutions file not found: {resolutions_file}")
+    if not data_dir.exists():
+        raise typer.BadParameter(f"Market data directory not found: {data_dir}")
+    summary = run_corporate_action_adjustment_comparison(
+        actions_file, resolutions_file, data_dir, output_dir,
+        baseline_provider, candidate_provider,
+    )
+    print("[bold]Corporate-action provider comparison[/bold]")
+    print(f"Compared events: {summary['total_compared_events']}")
+    print(f"Baseline statuses: {summary['baseline_audit_status_counts']}")
+    print(f"Candidate statuses: {summary['candidate_audit_status_counts']}")
+    print(f"Newly ready for review: {summary['newly_ready_for_review']}")
+    print(f"Status transitions: {summary['status_transitions']}")
+    print(f"Comparison: {output_dir / 'provider_comparison.csv'}")
+    print("[yellow]Price-ratio deviations remain diagnostic only; no provider prices are mixed.[/yellow]")
 
 
 @app.command("reconcile")
