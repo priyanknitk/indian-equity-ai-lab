@@ -1,0 +1,69 @@
+{
+  "coverage": {
+    "base_equal": {
+      "effective_names": 808.75,
+      "names": 808.75,
+      "unresolved_budget": 0.00584932991668249
+    },
+    "base_liquidity_weighted": {
+      "effective_names": 533.8108501156835,
+      "names": 808.75,
+      "unresolved_budget": 0.006306536575207378
+    },
+    "liquid_equal": {
+      "effective_names": 241.6875,
+      "names": 241.6875,
+      "unresolved_budget": 0.005911195210769896
+    },
+    "liquid_weighted": {
+      "effective_names": 207.53125695780153,
+      "names": 241.6875,
+      "unresolved_budget": 0.006914866670763291
+    }
+  },
+  "gate": "PASS",
+  "scenarios": {
+    "0 bps, zero recovery": {
+      "effects": {
+        "filter_equal_weight": 0.008030386154192937,
+        "weight_high_liquidity": -0.006738639006458547,
+        "weight_original": 9.413469538188668e-05
+      },
+      "returns": {
+        "base_equal": -0.10559325187055912,
+        "base_liquidity_weighted": -0.10549911717517724,
+        "liquid_equal": -0.09756286571636619,
+        "liquid_weighted": -0.10430150472282473,
+        "monifty500_proxy": 0.05433376455368921
+      }
+    },
+    "25 bps, last-open recovery": {
+      "effects": {
+        "filter_equal_weight": 0.009464230230575077,
+        "weight_high_liquidity": 0.007468296356370363,
+        "weight_original": 0.006586558820089516
+      },
+      "returns": {
+        "base_equal": -0.09150864234495204,
+        "base_liquidity_weighted": -0.08492208352486252,
+        "liquid_equal": -0.08204441211437696,
+        "liquid_weighted": -0.0745761157580066,
+        "monifty500_proxy": 0.049075242037210476
+      }
+    },
+    "25 bps, zero recovery": {
+      "effects": {
+        "filter_equal_weight": 0.0074371304981689645,
+        "weight_high_liquidity": -0.006220381310983347,
+        "weight_original": 9.543029517600221e-05
+      },
+      "returns": {
+        "base_equal": -0.17434876817477085,
+        "base_liquidity_weighted": -0.17425333787959485,
+        "liquid_equal": -0.1669116376766019,
+        "liquid_weighted": -0.17313201898758523,
+        "monifty500_proxy": 0.049075242037210476
+      }
+    }
+  }
+}

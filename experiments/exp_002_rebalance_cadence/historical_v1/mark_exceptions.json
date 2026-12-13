@@ -1,0 +1,1180 @@
+{
+  "rows": [
+    {
+      "book": "equal_weight_5",
+      "date": "2024-08-09",
+      "decision": "2024-08-07",
+      "isin": "INE185E01013",
+      "reason": "No verified EQ-to-BE exit for ('INE185E01013', '23647', 'EQ') on 2024-08-09"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-08-09",
+      "decision": "2024-08-07",
+      "isin": "INE190H01024",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-08-09",
+      "decision": "2024-08-07",
+      "isin": "INE573K01017",
+      "reason": "No verified EQ-to-BE exit for ('INE573K01017', '24595', 'EQ') on 2024-08-09"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-08-09",
+      "decision": "2024-08-07",
+      "isin": "INE185E01013",
+      "reason": "No verified EQ-to-BE exit for ('INE185E01013', '23647', 'EQ') on 2024-08-09"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-08-09",
+      "decision": "2024-08-07",
+      "isin": "INE190H01024",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-08-09",
+      "decision": "2024-08-07",
+      "isin": "INE573K01017",
+      "reason": "No verified EQ-to-BE exit for ('INE573K01017', '24595', 'EQ') on 2024-08-09"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-09-03",
+      "decision": "2024-08-07",
+      "isin": "INE778U01029",
+      "reason": "No verified EQ-to-BE exit for ('INE778U01029', '4172', 'EQ') on 2024-09-03"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-09-05",
+      "decision": "2024-08-07",
+      "isin": "INE806T01012",
+      "reason": "No verified EQ-to-BE exit for ('INE806T01012', '6718', 'EQ') on 2024-09-05"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-09-03",
+      "decision": "2024-08-29",
+      "isin": "INE778U01029",
+      "reason": "No verified EQ-to-BE exit for ('INE778U01029', '4172', 'EQ') on 2024-09-03"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-09-05",
+      "decision": "2024-08-29",
+      "isin": "INE806T01012",
+      "reason": "No verified EQ-to-BE exit for ('INE806T01012', '6718', 'EQ') on 2024-09-05"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-09-12",
+      "decision": "2024-09-05",
+      "isin": "INE200M01021",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-09-11",
+      "decision": "2024-09-05",
+      "isin": "INE483S01020",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-09-13",
+      "decision": "2024-09-05",
+      "isin": "INE967H01017",
+      "reason": "No verified EQ-to-BE exit for ('INE967H01017', '4847', 'EQ') on 2024-09-13"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-09-20",
+      "decision": "2024-09-05",
+      "isin": "INE02EZ01022",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-07",
+      "decision": "2024-09-05",
+      "isin": "INE095N01031",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-04",
+      "decision": "2024-09-05",
+      "isin": "INE177H01021",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-09-12",
+      "decision": "2024-09-05",
+      "isin": "INE200M01021",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-09-11",
+      "decision": "2024-09-05",
+      "isin": "INE483S01020",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-09-13",
+      "decision": "2024-09-05",
+      "isin": "INE967H01017",
+      "reason": "No verified EQ-to-BE exit for ('INE967H01017', '4847', 'EQ') on 2024-09-13"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-09-27",
+      "decision": "2024-09-05",
+      "isin": "INE989A01024",
+      "reason": "No verified EQ-to-BE exit for ('INE989A01024', '14058', 'EQ') on 2024-09-27"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-09-20",
+      "decision": "2024-09-12",
+      "isin": "INE02EZ01022",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-09-19",
+      "decision": "2024-09-12",
+      "isin": "INE667G01023",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-09-20",
+      "decision": "2024-09-19",
+      "isin": "INE02EZ01022",
+      "reason": "unmodeled capital action at entry"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-09-27",
+      "decision": "2024-09-19",
+      "isin": "INE989A01024",
+      "reason": "No verified EQ-to-BE exit for ('INE989A01024', '14058', 'EQ') on 2024-09-27"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-07",
+      "decision": "2024-09-26",
+      "isin": "INE095N01031",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-04",
+      "decision": "2024-09-26",
+      "isin": "INE177H01021",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-10",
+      "decision": "2024-10-04",
+      "isin": "INE043D01016",
+      "reason": "No verified EQ-to-BE exit for ('INE043D01016', '11957', 'EQ') on 2024-10-10"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-07",
+      "decision": "2024-10-04",
+      "isin": "INE095N01031",
+      "reason": "unmodeled capital action at entry"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-09",
+      "decision": "2024-10-04",
+      "isin": "INE324A01024",
+      "reason": "No verified EQ-to-BE exit for ('INE324A01024', '3024', 'EQ') on 2024-10-09"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-11",
+      "decision": "2024-10-04",
+      "isin": "INE688E01024",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-30",
+      "decision": "2024-10-04",
+      "isin": "INE039O01011",
+      "reason": "No verified EQ-to-BE exit for ('INE039O01011', '13982', 'EQ') on 2024-10-30"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-10",
+      "decision": "2024-10-04",
+      "isin": "INE043D01016",
+      "reason": "No verified EQ-to-BE exit for ('INE043D01016', '11957', 'EQ') on 2024-10-10"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-16",
+      "decision": "2024-10-04",
+      "isin": "INE063E01046",
+      "reason": "No verified EQ-to-BE exit for ('INE063E01046', '14385', 'EQ') on 2024-10-16"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-28",
+      "decision": "2024-10-04",
+      "isin": "INE089A01023",
+      "reason": "No verified EQ-to-BE exit for ('INE089A01023', '881', 'EQ') on 2024-10-28"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-07",
+      "decision": "2024-10-04",
+      "isin": "INE095N01031",
+      "reason": "unmodeled capital action at entry"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-28",
+      "decision": "2024-10-04",
+      "isin": "INE105A01035",
+      "reason": "No verified EQ-to-BE exit for ('INE105A01035', '29008', 'EQ') on 2024-10-28"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-25",
+      "decision": "2024-10-04",
+      "isin": "INE243D01012",
+      "reason": "No verified EQ-to-BE exit for ('INE243D01012', '14567', 'EQ') on 2024-10-25"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-28",
+      "decision": "2024-10-04",
+      "isin": "INE288A01013",
+      "reason": "No verified EQ-to-BE exit for ('INE288A01013', '2085', 'EQ') on 2024-10-28"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-09",
+      "decision": "2024-10-04",
+      "isin": "INE324A01024",
+      "reason": "No verified EQ-to-BE exit for ('INE324A01024', '3024', 'EQ') on 2024-10-09"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-18",
+      "decision": "2024-10-04",
+      "isin": "INE545A01016",
+      "reason": "No verified EQ-to-BE exit for ('INE545A01016', '1336', 'EQ') on 2024-10-18"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-11",
+      "decision": "2024-10-04",
+      "isin": "INE688E01024",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-10-16",
+      "decision": "2024-10-04",
+      "isin": "INE886H01027",
+      "reason": "No verified EQ-to-BE exit for ('INE886H01027', '14208', 'EQ') on 2024-10-16"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-16",
+      "decision": "2024-10-11",
+      "isin": "INE063E01046",
+      "reason": "No verified EQ-to-BE exit for ('INE063E01046', '14385', 'EQ') on 2024-10-16"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-18",
+      "decision": "2024-10-11",
+      "isin": "INE545A01016",
+      "reason": "No verified EQ-to-BE exit for ('INE545A01016', '1336', 'EQ') on 2024-10-18"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-16",
+      "decision": "2024-10-11",
+      "isin": "INE886H01027",
+      "reason": "No verified EQ-to-BE exit for ('INE886H01027', '14208', 'EQ') on 2024-10-16"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-28",
+      "decision": "2024-10-18",
+      "isin": "INE023A01030",
+      "reason": "No verified EQ-to-BE exit for ('INE023A01030', '11239', 'EQ') on 2024-10-28"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-28",
+      "decision": "2024-10-18",
+      "isin": "INE089A01023",
+      "reason": "No verified EQ-to-BE exit for ('INE089A01023', '881', 'EQ') on 2024-10-28"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-28",
+      "decision": "2024-10-18",
+      "isin": "INE105A01035",
+      "reason": "No verified EQ-to-BE exit for ('INE105A01035', '29008', 'EQ') on 2024-10-28"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-25",
+      "decision": "2024-10-18",
+      "isin": "INE243D01012",
+      "reason": "No verified EQ-to-BE exit for ('INE243D01012', '14567', 'EQ') on 2024-10-25"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-10-28",
+      "decision": "2024-10-18",
+      "isin": "INE288A01013",
+      "reason": "No verified EQ-to-BE exit for ('INE288A01013', '2085', 'EQ') on 2024-10-28"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-11-29",
+      "decision": "2024-11-01",
+      "isin": "INE07O001026",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-11-14",
+      "decision": "2024-11-01",
+      "isin": "INE391J01024",
+      "reason": "No verified EQ-to-BE exit for ('INE391J01024', '7287', 'EQ') on 2024-11-14"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-11-14",
+      "decision": "2024-11-08",
+      "isin": "INE391J01024",
+      "reason": "No verified EQ-to-BE exit for ('INE391J01024', '7287', 'EQ') on 2024-11-14"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-11-29",
+      "decision": "2024-11-26",
+      "isin": "INE07O001026",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-12-06",
+      "decision": "2024-12-03",
+      "isin": "INE939A01011",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-12-27",
+      "decision": "2024-12-03",
+      "isin": "INE249Z01012",
+      "reason": "No verified EQ-to-BE exit for ('INE249Z01012', '509', 'EQ') on 2024-12-27"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-01-01",
+      "decision": "2024-12-03",
+      "isin": "INE335A01020",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2024-12-06",
+      "decision": "2024-12-03",
+      "isin": "INE939A01011",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2024-12-27",
+      "decision": "2024-12-24",
+      "isin": "INE249Z01012",
+      "reason": "No verified EQ-to-BE exit for ('INE249Z01012', '509', 'EQ') on 2024-12-27"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-01-01",
+      "decision": "2024-12-24",
+      "isin": "INE335A01020",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-01-06",
+      "decision": "2025-01-01",
+      "isin": "INE154A01025",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-01-03",
+      "decision": "2025-01-01",
+      "isin": "INE542W01025",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-01-17",
+      "decision": "2025-01-01",
+      "isin": "INE091G01018",
+      "reason": "No verified EQ-to-BE exit for ('INE091G01018', '11256', 'EQ') on 2025-01-17"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-01-06",
+      "decision": "2025-01-01",
+      "isin": "INE154A01025",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-01-03",
+      "decision": "2025-01-01",
+      "isin": "INE542W01025",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-01-10",
+      "decision": "2025-01-01",
+      "isin": "INE721A01013",
+      "reason": "No verified EQ-to-BE exit for ('INE721A01013', '4306', 'EQ') on 2025-01-10"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-01-20",
+      "decision": "2025-01-01",
+      "isin": "INE725A01022",
+      "reason": "No verified EQ-to-BE exit for ('INE725A01022', '4014', 'EQ') on 2025-01-20"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-01-10",
+      "decision": "2025-01-08",
+      "isin": "INE721A01013",
+      "reason": "No verified EQ-to-BE exit for ('INE721A01013', '4306', 'EQ') on 2025-01-10"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-01-20",
+      "decision": "2025-01-15",
+      "isin": "INE725A01022",
+      "reason": "No verified EQ-to-BE exit for ('INE725A01022', '4014', 'EQ') on 2025-01-20"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-01-31",
+      "decision": "2025-01-29",
+      "isin": "INE203G01027",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-01-31",
+      "decision": "2025-01-29",
+      "isin": "INE602W01019",
+      "reason": "No verified EQ-to-BE exit for ('INE602W01019', '17271', 'EQ') on 2025-01-31"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-01-31",
+      "decision": "2025-01-29",
+      "isin": "INE927D01044",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-01-31",
+      "decision": "2025-01-29",
+      "isin": "INE203G01027",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-01-31",
+      "decision": "2025-01-29",
+      "isin": "INE602W01019",
+      "reason": "No verified EQ-to-BE exit for ('INE602W01019', '17271', 'EQ') on 2025-01-31"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-01-31",
+      "decision": "2025-01-29",
+      "isin": "INE927D01044",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-02-28",
+      "decision": "2025-02-25",
+      "isin": "INE247D01039",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-03-10",
+      "decision": "2025-02-25",
+      "isin": "INE087A01019",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-02-28",
+      "decision": "2025-02-25",
+      "isin": "INE247D01039",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-03-10",
+      "decision": "2025-03-05",
+      "isin": "INE087A01019",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-03-24",
+      "decision": "2025-03-20",
+      "isin": "INE763G01038",
+      "reason": "No verified EQ-to-BE exit for ('INE763G01038', '2489', 'EQ') on 2025-03-24"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-04-07",
+      "decision": "2025-03-27",
+      "isin": "INE003A01024",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-04-07",
+      "decision": "2025-03-27",
+      "isin": "INE003A01024",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-04-25",
+      "decision": "2025-03-27",
+      "isin": "INE00FF01017",
+      "reason": "No verified EQ-to-BE exit for ('INE00FF01017', '5578', 'EQ') on 2025-04-25"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-04-24",
+      "decision": "2025-03-27",
+      "isin": "INE089C01029",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-04-15",
+      "decision": "2025-03-27",
+      "isin": "INE615P01015",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-04-15",
+      "decision": "2025-04-04",
+      "isin": "INE615P01015",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-04-24",
+      "decision": "2025-04-15",
+      "isin": "INE089C01029",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-04-25",
+      "decision": "2025-04-23",
+      "isin": "INE00FF01017",
+      "reason": "No verified EQ-to-BE exit for ('INE00FF01017', '5578', 'EQ') on 2025-04-25"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-05-07",
+      "decision": "2025-04-30",
+      "isin": "INE663F01024",
+      "reason": "No verified EQ-to-BE exit for ('INE663F01024', '13751', 'EQ') on 2025-05-07"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-05-14",
+      "decision": "2025-04-30",
+      "isin": "INE301A01014",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-05-22",
+      "decision": "2025-04-30",
+      "isin": "INE647O01011",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-05-07",
+      "decision": "2025-04-30",
+      "isin": "INE663F01024",
+      "reason": "No verified EQ-to-BE exit for ('INE663F01024', '13751', 'EQ') on 2025-05-07"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-05-14",
+      "decision": "2025-05-08",
+      "isin": "INE301A01014",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-05-22",
+      "decision": "2025-05-15",
+      "isin": "INE647O01011",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-06-04",
+      "decision": "2025-05-29",
+      "isin": "INE591G01017",
+      "reason": "No verified EQ-to-BE exit for ('INE591G01017', '11543', 'EQ') on 2025-06-04"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-06-20",
+      "decision": "2025-05-29",
+      "isin": "INE0FLR01028",
+      "reason": "No verified EQ-to-BE exit for ('INE0FLR01028', '3776', 'EQ') on 2025-06-20"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-06-16",
+      "decision": "2025-05-29",
+      "isin": "INE296A01024",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-06-04",
+      "decision": "2025-05-29",
+      "isin": "INE591G01017",
+      "reason": "No verified EQ-to-BE exit for ('INE591G01017', '11543', 'EQ') on 2025-06-04"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-06-10",
+      "decision": "2025-06-05",
+      "isin": "INE386A01015",
+      "reason": "No verified EQ-to-BE exit for ('INE386A01015', '3676', 'EQ') on 2025-06-10"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-06-20",
+      "decision": "2025-06-12",
+      "isin": "INE0FLR01028",
+      "reason": "No verified EQ-to-BE exit for ('INE0FLR01028', '3776', 'EQ') on 2025-06-20"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-06-16",
+      "decision": "2025-06-12",
+      "isin": "INE296A01024",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-07-04",
+      "decision": "2025-06-26",
+      "isin": "INE045601015",
+      "reason": "No verified EQ-to-BE exit for ('INE045601015', '5911', 'EQ') on 2025-07-04"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-07-04",
+      "decision": "2025-06-26",
+      "isin": "INE111A01025",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-07-04",
+      "decision": "2025-06-26",
+      "isin": "INE045601015",
+      "reason": "No verified EQ-to-BE exit for ('INE045601015', '5911', 'EQ') on 2025-07-04"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-07-04",
+      "decision": "2025-06-26",
+      "isin": "INE111A01025",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-07-25",
+      "decision": "2025-06-26",
+      "isin": "INE164B01022",
+      "reason": "No verified EQ-to-BE exit for ('INE164B01022', '13430', 'EQ') on 2025-07-25"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-07-18",
+      "decision": "2025-06-26",
+      "isin": "INE879I01012",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-07-04",
+      "decision": "2025-07-03",
+      "isin": "INE111A01025",
+      "reason": "unmodeled capital action at entry"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-07-11",
+      "decision": "2025-07-03",
+      "isin": "INE535D01037",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-07-04",
+      "decision": "2025-07-03",
+      "isin": "INE597I01028",
+      "reason": "unmodeled capital action at entry"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-07-11",
+      "decision": "2025-07-10",
+      "isin": "INE535D01037",
+      "reason": "unmodeled capital action at entry"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-07-18",
+      "decision": "2025-07-10",
+      "isin": "INE879I01012",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-07-25",
+      "decision": "2025-07-17",
+      "isin": "INE164B01022",
+      "reason": "No verified EQ-to-BE exit for ('INE164B01022', '13430', 'EQ') on 2025-07-25"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-08-08",
+      "decision": "2025-07-24",
+      "isin": "INE239A01024",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-08-25",
+      "decision": "2025-07-24",
+      "isin": "INE494B01023",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-08-12",
+      "decision": "2025-07-24",
+      "isin": "INE560A01015",
+      "reason": "No verified EQ-to-BE exit for ('INE560A01015', '1521', 'EQ') on 2025-08-12"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-08-08",
+      "decision": "2025-07-31",
+      "isin": "INE239A01024",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-08-08",
+      "decision": "2025-08-07",
+      "isin": "INE239A01024",
+      "reason": "unmodeled capital action at entry"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-08-12",
+      "decision": "2025-08-07",
+      "isin": "INE560A01015",
+      "reason": "No verified EQ-to-BE exit for ('INE560A01015', '1521', 'EQ') on 2025-08-12"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-08-25",
+      "decision": "2025-08-14",
+      "isin": "INE494B01023",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-08-26",
+      "decision": "2025-08-22",
+      "isin": "INE036D01028",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-08-26",
+      "decision": "2025-08-22",
+      "isin": "INE040A01034",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-08-25",
+      "decision": "2025-08-22",
+      "isin": "INE494B01023",
+      "reason": "unmodeled capital action at entry"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-08-26",
+      "decision": "2025-08-22",
+      "isin": "INE036D01028",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-08-26",
+      "decision": "2025-08-22",
+      "isin": "INE040A01034",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-09-23",
+      "decision": "2025-08-22",
+      "isin": "INE140A01024",
+      "reason": "No verified EQ-to-BE exit for ('INE140A01024', '2412', 'EQ') on 2025-09-23"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-09-16",
+      "decision": "2025-08-22",
+      "isin": "INE260B01028",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-09-19",
+      "decision": "2025-08-22",
+      "isin": "INE305A01015",
+      "reason": "No verified EQ-to-BE exit for ('INE305A01015', '3466', 'EQ') on 2025-09-19"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-08-25",
+      "decision": "2025-08-22",
+      "isin": "INE494B01023",
+      "reason": "unmodeled capital action at entry"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-09-18",
+      "decision": "2025-08-22",
+      "isin": "INE768C01010",
+      "reason": "No verified EQ-to-BE exit for ('INE768C01010', '17635', 'EQ') on 2025-09-18"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-09-22",
+      "decision": "2025-08-22",
+      "isin": "INE814H01011",
+      "reason": "No verified EQ-to-BE exit for ('INE814H01011', '17388', 'EQ') on 2025-09-22"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-09-16",
+      "decision": "2025-09-08",
+      "isin": "INE260B01028",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-09-23",
+      "decision": "2025-09-15",
+      "isin": "INE140A01024",
+      "reason": "No verified EQ-to-BE exit for ('INE140A01024', '2412', 'EQ') on 2025-09-23"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-09-16",
+      "decision": "2025-09-15",
+      "isin": "INE260B01028",
+      "reason": "unmodeled capital action at entry"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-09-19",
+      "decision": "2025-09-15",
+      "isin": "INE305A01015",
+      "reason": "No verified EQ-to-BE exit for ('INE305A01015', '3466', 'EQ') on 2025-09-19"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-09-18",
+      "decision": "2025-09-15",
+      "isin": "INE768C01010",
+      "reason": "No verified EQ-to-BE exit for ('INE768C01010', '17635', 'EQ') on 2025-09-18"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-09-22",
+      "decision": "2025-09-15",
+      "isin": "INE814H01011",
+      "reason": "No verified EQ-to-BE exit for ('INE814H01011', '17388', 'EQ') on 2025-09-22"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-09-26",
+      "decision": "2025-09-22",
+      "isin": "INE418L01021",
+      "reason": "No verified EQ-to-BE exit for ('INE418L01021', '2987', 'EQ') on 2025-09-26"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-10-14",
+      "decision": "2025-09-22",
+      "isin": "INE155A01022",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-10-14",
+      "decision": "2025-09-22",
+      "isin": "INE314T01025",
+      "reason": "No verified EQ-to-BE exit for ('INE314T01025', '14480', 'EQ') on 2025-10-14"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-09-26",
+      "decision": "2025-09-22",
+      "isin": "INE418L01021",
+      "reason": "No verified EQ-to-BE exit for ('INE418L01021', '2987', 'EQ') on 2025-09-26"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-10-15",
+      "decision": "2025-09-22",
+      "isin": "INE640A01023",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-10-14",
+      "decision": "2025-09-22",
+      "isin": "INE672A01018",
+      "reason": "No verified EQ-to-BE exit for ('INE672A01018', '1621', 'EQ') on 2025-10-14"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-14",
+      "decision": "2025-10-07",
+      "isin": "INE155A01022",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-14",
+      "decision": "2025-10-07",
+      "isin": "INE314T01025",
+      "reason": "No verified EQ-to-BE exit for ('INE314T01025', '14480', 'EQ') on 2025-10-14"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-15",
+      "decision": "2025-10-07",
+      "isin": "INE640A01023",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-14",
+      "decision": "2025-10-07",
+      "isin": "INE672A01018",
+      "reason": "No verified EQ-to-BE exit for ('INE672A01018', '1621', 'EQ') on 2025-10-14"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-10",
+      "decision": "2025-10-07",
+      "isin": "INE976R01025",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-29",
+      "decision": "2025-10-21",
+      "isin": "INE023A01030",
+      "reason": "No verified EQ-to-BE exit for ('INE023A01030', '11239', 'EQ') on 2025-10-29"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-29",
+      "decision": "2025-10-21",
+      "isin": "INE105A01035",
+      "reason": "No verified EQ-to-BE exit for ('INE105A01035', '29008', 'EQ') on 2025-10-29"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-27",
+      "decision": "2025-10-21",
+      "isin": "INE243D01012",
+      "reason": "No verified EQ-to-BE exit for ('INE243D01012', '14567', 'EQ') on 2025-10-27"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-28",
+      "decision": "2025-10-21",
+      "isin": "INE274G01010",
+      "reason": "No verified EQ-to-BE exit for ('INE274G01010', '15384', 'EQ') on 2025-10-28"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-29",
+      "decision": "2025-10-21",
+      "isin": "INE288A01013",
+      "reason": "No verified EQ-to-BE exit for ('INE288A01013', '2085', 'EQ') on 2025-10-29"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-10-29",
+      "decision": "2025-10-21",
+      "isin": "INE023A01030",
+      "reason": "No verified EQ-to-BE exit for ('INE023A01030', '11239', 'EQ') on 2025-10-29"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-10-31",
+      "decision": "2025-10-21",
+      "isin": "INE045J01026",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-10-29",
+      "decision": "2025-10-21",
+      "isin": "INE105A01035",
+      "reason": "No verified EQ-to-BE exit for ('INE105A01035', '29008', 'EQ') on 2025-10-29"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-10-27",
+      "decision": "2025-10-21",
+      "isin": "INE243D01012",
+      "reason": "No verified EQ-to-BE exit for ('INE243D01012', '14567', 'EQ') on 2025-10-27"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-11-03",
+      "decision": "2025-10-21",
+      "isin": "INE258A01016",
+      "reason": "No verified EQ-to-BE exit for ('INE258A01016', '395', 'EQ') on 2025-11-03"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-10-28",
+      "decision": "2025-10-21",
+      "isin": "INE274G01010",
+      "reason": "No verified EQ-to-BE exit for ('INE274G01010', '15384', 'EQ') on 2025-10-28"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-10-29",
+      "decision": "2025-10-21",
+      "isin": "INE288A01013",
+      "reason": "No verified EQ-to-BE exit for ('INE288A01013', '2085', 'EQ') on 2025-10-29"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-11-12",
+      "decision": "2025-10-21",
+      "isin": "INE418H01029",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-10-31",
+      "decision": "2025-10-21",
+      "isin": "INE558B01017",
+      "reason": "No verified EQ-to-BE exit for ('INE558B01017', '15007', 'EQ') on 2025-10-31"
+    },
+    {
+      "book": "equal_weight_20",
+      "date": "2025-11-14",
+      "decision": "2025-10-21",
+      "isin": "INE855C01015",
+      "reason": "No verified EQ-to-BE exit for ('INE855C01015', '14602', 'EQ') on 2025-11-14"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-31",
+      "decision": "2025-10-29",
+      "isin": "INE045J01026",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-11-03",
+      "decision": "2025-10-29",
+      "isin": "INE258A01016",
+      "reason": "No verified EQ-to-BE exit for ('INE258A01016', '395', 'EQ') on 2025-11-03"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-10-31",
+      "decision": "2025-10-29",
+      "isin": "INE558B01017",
+      "reason": "No verified EQ-to-BE exit for ('INE558B01017', '15007', 'EQ') on 2025-10-31"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-11-12",
+      "decision": "2025-11-06",
+      "isin": "INE418H01029",
+      "reason": "unmodeled capital action"
+    },
+    {
+      "book": "equal_weight_5",
+      "date": "2025-11-14",
+      "decision": "2025-11-06",
+      "isin": "INE855C01015",
+      "reason": "No verified EQ-to-BE exit for ('INE855C01015', '14602', 'EQ') on 2025-11-14"
+    }
+  ]
+}

@@ -5,6 +5,23 @@ the [EXP-001 follow-up proposal](../exp_001_momentum_volume/README.md). Does
 rebalancing every 20 NSE sessions instead of every five improve the same
 equal-weight portfolio, net of costs?
 
+The separate [EXP-002-H historical report](historical_v1/report.md) compares both
+cadences on pre-EXP-001 dates. It is exploratory and does not change this protocol
+or count toward its prospective holdout. The [broad-market follow-up](historical_benchmark_v1/report.md)
+compares the same books and dates with the MONIFTY500 ETF. Reproduce that follow-up
+from the frozen historical artifacts with
+`uv run python -m indian_equity_ai.research.historical_cadence_benchmark`.
+The [liquidity and weighting follow-up](historical_universe_v1/report.md) crosses
+the original and higher turnover floors with equal and liquidity-based weights.
+Reproduce with `uv run python -m indian_equity_ai.research.historical_universe`.
+
+**Historical closeout:** Do not promote any tested portfolio over the Nifty 500
+ETF benchmark. Slower rebalancing reduced trading costs, but the gross shortfall
+and sensitivity to unresolved marks remained. The liquidity filter improved net
+returns by less than one percentage point, and liquidity weighting was not
+consistently helpful. No further tuning is planned on this historical window.
+This decision does not change the prospective protocol below.
+
 ## Fixed schedule and portfolio rules
 
 - Anchor on the first NSE CM session **strictly after 2026-12-14**: decide

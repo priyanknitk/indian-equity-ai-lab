@@ -1,0 +1,164 @@
+{
+  "checks": [
+    {
+      "detail": "All checks passed!",
+      "evidence": {
+        "command": [
+          "ruff",
+          "check",
+          "."
+        ],
+        "exit_code": 0,
+        "stderr_tail": "",
+        "stdout_tail": "All checks passed!"
+      },
+      "name": "ruff",
+      "passed": true,
+      "warning": false
+    },
+    {
+      "detail": "161 passed in 1.36s",
+      "evidence": {
+        "command": [
+          "python",
+          "-m",
+          "pytest",
+          "-q"
+        ],
+        "exit_code": 0,
+        "stderr_tail": "",
+        "stdout_tail": "........................................................................ [ 44%]\n........................................................................ [ 89%]\n.................                                                        [100%]\n161 passed in 1.36s"
+      },
+      "name": "pytest",
+      "passed": true,
+      "warning": false
+    },
+    {
+      "detail": "All required reference inputs are present",
+      "evidence": {
+        "missing_paths": []
+      },
+      "name": "required_inputs",
+      "passed": true,
+      "warning": false
+    },
+    {
+      "detail": "5382743 rows, 2217 files, 0 integrity issues, 0 identity conflicts, 0 source conflict rows",
+      "evidence": {
+        "identity_conflict_count": 0,
+        "integrity_issue_count": 0,
+        "parquet_files_read": 2217,
+        "rows": 5382743,
+        "source_conflict_rows": 0,
+        "warning_rows": 0
+      },
+      "name": "nse_cm_source_integrity",
+      "passed": true,
+      "warning": false
+    },
+    {
+      "detail": "7128 rows, 2383 securities, 3 decisions, 0 conflicts",
+      "evidence": {
+        "adjustment_valid": true,
+        "conflicts": 0,
+        "decision_dates": [
+          "2025-12-18",
+          "2025-12-19",
+          "2025-12-22"
+        ],
+        "membership_status_counts": {
+          "eligible": 7198,
+          "ineligible": 4669
+        },
+        "one_row_per_date_isin_series": true,
+        "output_sha256": "f5834b54454e65a9ccb4957f06fe9c8329cda31983a197175c598e88a4f33e08",
+        "required_partition_dates": [
+          "2025-12-18",
+          "2025-12-19",
+          "2025-12-22",
+          "2025-12-23"
+        ],
+        "rows": 7128,
+        "unique_securities": 2383
+      },
+      "name": "research_input_rebuild",
+      "passed": true,
+      "warning": false
+    },
+    {
+      "detail": "hashes_equal=True; hash=f5834b54454e65a9ccb4957f06fe9c8329cda31983a197175c598e88a4f33e08",
+      "evidence": {
+        "output_hashes": [
+          "f5834b54454e65a9ccb4957f06fe9c8329cda31983a197175c598e88a4f33e08",
+          "f5834b54454e65a9ccb4957f06fe9c8329cda31983a197175c598e88a4f33e08"
+        ]
+      },
+      "name": "research_input_repeatability",
+      "passed": true,
+      "warning": false
+    },
+    {
+      "detail": "KMEW: 1 pre-event adjustment row(s), max recomputation error 0.0",
+      "evidence": {
+        "adjustment_evidence": {
+          "max_absolute_recomputation_error": 0.0,
+          "valid": true,
+          "validated_ohlc_cells": 28512
+        },
+        "dates": [
+          "2025-12-19"
+        ],
+        "event_ids": [
+          "f9e5327773d6ae347d4ab455c6e59014a85daad81edade175d033eb565d81abc"
+        ],
+        "factors": [
+          0.5
+        ],
+        "symbol": "KMEW"
+      },
+      "name": "corporate_action_boundary",
+      "passed": true,
+      "warning": false
+    },
+    {
+      "detail": "316 events, baseline=197, candidate=205, regressed=0",
+      "evidence": {
+        "baseline_ready": 197,
+        "candidate_ready": 205,
+        "newly_ready_for_review": 8,
+        "regressed_ready_events": 0,
+        "status_transitions": {
+          "missing_ex_date_bar -> missing_ex_date_bar": 19,
+          "missing_series_dataset -> ready_for_review": 1,
+          "missing_symbol_dataset -> missing_ex_date_bar": 8,
+          "missing_symbol_dataset -> ready_for_review": 7,
+          "ready_for_review -> ready_for_review": 197,
+          "unresolved_identity -> unresolved_identity": 84
+        },
+        "total_compared_events": 316
+      },
+      "name": "provider_adjustment_regression",
+      "passed": true,
+      "warning": false
+    }
+  ],
+  "failed_checks": [],
+  "input_hashes": {
+    "corporate_actions": "2c9c9023bb0cb62bb642b50b20b3b118c57b07ea87854e18b72eed398588180c",
+    "identity_resolutions": "6589284199b215150ffd637b4ce89a19c8e45283b22cdb75f5e38c0a6d71c543",
+    "status_observations": "9a4aef3ebc869c753781bc5e4a687723f8a0ca7b11cf287429172c4401a7701b"
+  },
+  "passed": true,
+  "quality_summary": {
+    "exact_date_identity_conflicts": 0,
+    "integrity_issue_count": 0,
+    "parquet_files_read": 2217,
+    "rows": 5382743,
+    "warning_rows": 0
+  },
+  "sample_end": "2025-12-22",
+  "sample_start": "2025-12-18",
+  "schema_version": 1,
+  "verdict": "PASS",
+  "warning_checks": []
+}

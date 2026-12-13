@@ -1,0 +1,39 @@
+{
+  "blocks": 16,
+  "entry_open": "2024-08-08",
+  "exit_open": "2025-11-21",
+  "gate": "PASS",
+  "mark_sensitivity": {
+    "equal_weight_20": 0.08284012582981726,
+    "equal_weight_5": 0.06816697634733582
+  },
+  "scenarios": {
+    "0 bps, zero recovery": {
+      "20_session_minus_broad": -0.15992701642424845,
+      "5_session_minus_broad": -0.15716074225660182,
+      "broad_minus_large_cap": -0.03851942104188022,
+      "equal_weight_20": -0.10559325187055879,
+      "equal_weight_5": -0.10282697770291216,
+      "monifty500_proxy": 0.054333764553689656,
+      "niftybees_proxy": 0.09285318559556988
+    },
+    "25 bps, last-open recovery": {
+      "20_session_minus_broad": -0.14058388438216163,
+      "5_session_minus_broad": -0.3293964117092819,
+      "broad_minus_large_cap": -0.03832730422870734,
+      "equal_weight_20": -0.09150864234495115,
+      "equal_weight_5": -0.28032116967207144,
+      "monifty500_proxy": 0.049075242037210476,
+      "niftybees_proxy": 0.08740254626591781
+    },
+    "25 bps, zero recovery": {
+      "20_session_minus_broad": -0.22342401021197889,
+      "5_session_minus_broad": -0.39756338805661773,
+      "broad_minus_large_cap": -0.03832730422870734,
+      "equal_weight_20": -0.1743487681747684,
+      "equal_weight_5": -0.34848814601940725,
+      "monifty500_proxy": 0.049075242037210476,
+      "niftybees_proxy": 0.08740254626591781
+    }
+  }
+}

@@ -448,16 +448,7 @@ def _market_evidence_for_membership(
             "series_policy": ",".join(policy.series),
             "status_evidence_complete": member["membership_status"] != "unknown",
         })
-    return pl.DataFrame(
-        enriched, schema_overrides={
-            "decision_date": pl.Date,
-            "trade_date": pl.Date,
-            "status_observation_date": pl.Date,
-            "market_observation_date": pl.Date,
-        }
-    ).select(
-        *MEMBERSHIP_FIELDS
-    ) if enriched else pl.DataFrame(schema={
+    return pl.DataFrame(enriched, schema={
         name: (
             pl.Date
             if name in {"decision_date", "trade_date", "status_observation_date", "market_observation_date"}
