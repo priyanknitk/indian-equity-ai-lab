@@ -42,10 +42,19 @@ or holidays.
 
 ## Corporate actions
 
-Only resolved split and bonus actions are applied. A usable action must have
-the exact same event ID, ISIN and `EQ` series in the canonical action and
-resolution. Unresolved, conflicting, non-EQ, and missing-identity actions are
-counted and excluded. No symbol, ISIN or series is silently bridged.
+Only resolved split and bonus actions are applied. The canonical action and
+resolution must retain the same event ID, original symbol and exact `EQ`
+series. NSE action exports commonly omit ISIN, so the resolution's exact ex-date
+ISIN is canonical evidence; a nonblank action ISIN, when present, must match
+it. The resolution must also supply exactly one event exchange instrument ID.
+
+At the action ex-date, one exact market row must confirm the resolved symbol,
+series, ISIN and instrument ID. Factors can then reach predecessor bars only
+when their exact series and instrument ID match that validated event identity.
+This preserves explicit KMEW-style continuity across an ISIN change without
+using a symbol-only, nearest-date, or inferred bridge. Unresolved, conflicting,
+non-EQ, unconfirmed, and missing-identity actions are counted and excluded. No
+symbol, ISIN or series is silently bridged.
 
 Adjusted OHLC reuses `build_price_adjustment_factors` and applies backward
 split/bonus factors. Raw OHLC is copied unchanged, all four adjusted values are

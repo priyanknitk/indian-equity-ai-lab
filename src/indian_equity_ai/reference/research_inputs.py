@@ -107,6 +107,15 @@ class ResearchInputBuildResult:
     summary: dict[str, object]
 
 
+@dataclass(frozen=True, slots=True)
+class ResolvedCorporateAction:
+    """One action linked to exact event identity evidence."""
+
+    action: CorporateAction
+    resolution: CorporateActionIdentityResolution
+    exchange_instrument_id: str
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -324,17 +333,21 @@ def _eligible_market_rows(
 def _resolved_actions(
     actions: list[CorporateAction],
     resolutions: list[CorporateActionIdentityResolution],
-) -> tuple[list[CorporateAction], dict[str, int], list[str], list[str]]:
+) -> tuple[list[ResolvedCorporateAction], dict[str, int], list[str], list[str]]:
     by_id: dict[str, list[CorporateActionIdentityResolution]] = {}
     for resolution in resolutions:
         by_id.setdefault(resolution.event_id, []).append(resolution)
-    resolved: list[CorporateAction] = []
+    resolved: list[ResolvedCorporateAction] = []
     counts = {
         "excluded_non_split_bonus": 0,
         "excluded_missing_exact_identity": 0,
         "unresolved_actions": 0,
         "conflicting_resolutions": 0,
         "resolved_but_not_eq": 0,
+        "missing_exact_event_instrument_id": 0,
+        "conflicting_exact_event_instrument_ids": 0,
+        "missing_exact_event_market_row": 0,
+        "conflicting_exact_event_market_rows": 0,
     }
     excluded_ids: list[str] = []
     unresolved_ids: list[str] = []
@@ -369,14 +382,42 @@ def _resolved_actions(
             excluded_ids.append(action.event_id)
             continue
         if (
-            not action.isin
-            or not resolution.isin
-            or action.isin.upper() != resolution.isin.upper()
+            resolution.symbol.upper() != action.symbol.upper()
+            or resolution.series.upper() != (action.series or "").upper()
+            or not resolution.resolved_symbol
         ):
             counts["excluded_missing_exact_identity"] += 1
             excluded_ids.append(action.event_id)
             continue
-        resolved.append(action)
+        if not resolution.isin:
+            counts["excluded_missing_exact_identity"] += 1
+            excluded_ids.append(action.event_id)
+            continue
+        if (
+            action.isin
+            and action.isin.upper() != resolution.isin.upper()
+        ):
+            counts["excluded_missing_exact_identity"] += 1
+            excluded_ids.append(action.event_id)
+            continue
+        instrument_ids = tuple(sorted({
+            value.strip()
+            for value in resolution.exchange_instrument_ids
+            if value.strip()
+        }))
+        if not instrument_ids:
+            counts["missing_exact_event_instrument_id"] += 1
+            excluded_ids.append(action.event_id)
+            continue
+        if len(instrument_ids) > 1:
+            counts["conflicting_exact_event_instrument_ids"] += 1
+            excluded_ids.append(action.event_id)
+            continue
+        resolved.append(ResolvedCorporateAction(
+            action=action,
+            resolution=resolution,
+            exchange_instrument_id=instrument_ids[0],
+        ))
     return (
         resolved,
         counts,
@@ -385,9 +426,75 @@ def _resolved_actions(
     )
 
 
+def _validate_action_market_evidence(
+    actions: list[ResolvedCorporateAction],
+    raw: pl.DataFrame,
+    panel_start: date,
+    panel_end: date,
+    counts: dict[str, int],
+    excluded_ids: list[str],
+) -> tuple[list[ResolvedCorporateAction], list[dict[str, object]]]:
+    """Confirm every action's resolved event identity on its exact market row."""
+    validated: list[ResolvedCorporateAction] = []
+    evidence: list[dict[str, object]] = []
+    for matched in actions:
+        action = matched.action
+        resolution = matched.resolution
+        if action.ex_date > panel_end or action.ex_date <= panel_start:
+            continue
+        exact = raw.filter(
+            (pl.col("date") == action.ex_date)
+            & (pl.col("symbol") == resolution.resolved_symbol.upper())
+            & (pl.col("series") == resolution.series.upper())
+            & (pl.col("isin") == resolution.isin.upper())
+            & (
+                pl.col("exchange_instrument_id")
+                == matched.exchange_instrument_id
+            )
+        )
+        if exact.height == 0:
+            counts["missing_exact_event_market_row"] += 1
+            excluded_ids.append(action.event_id)
+            continue
+        if exact.height > 1:
+            counts["conflicting_exact_event_market_rows"] += 1
+            excluded_ids.append(action.event_id)
+            continue
+        by_instrument = raw.filter(
+            (pl.col("date") == action.ex_date)
+            & (pl.col("series") == resolution.series.upper())
+            & (
+                pl.col("exchange_instrument_id")
+                == matched.exchange_instrument_id
+            )
+        )
+        if by_instrument.height > 1:
+            counts["conflicting_exact_event_market_rows"] += 1
+            excluded_ids.append(action.event_id)
+            continue
+        market = exact.row(0, named=True)
+        validated.append(matched)
+        evidence.append({
+            "event_id": action.event_id,
+            "ex_date": action.ex_date.isoformat(),
+            "action_symbol": action.symbol,
+            "action_series": action.series or "",
+            "canonical_action_isin": action.isin or "",
+            "resolved_symbol": resolution.resolved_symbol,
+            "resolved_isin": resolution.isin,
+            "resolved_series": resolution.series,
+            "exchange_instrument_id": matched.exchange_instrument_id,
+            "market_symbol": market["symbol"],
+            "market_isin": market["isin"],
+            "market_source_row_number": market["source_row_number"],
+            "market_source_row_sha256": market["source_row_sha256"],
+        })
+    return validated, evidence
+
+
 def _apply_actions(
     panel: pl.DataFrame,
-    actions: list[CorporateAction],
+    actions: list[ResolvedCorporateAction],
 ) -> pl.DataFrame:
     if panel.is_empty():
         return panel.with_columns(
@@ -397,15 +504,31 @@ def _apply_actions(
         ).select(*PANEL_FIELDS)
     as_of = panel["date"].max()
     frames: list[pl.DataFrame] = []
-    for identity, group in panel.group_by(["isin", "series"], maintain_order=True):
+    for identity, group in panel.group_by(
+        ["exchange_instrument_id", "series"], maintain_order=True
+    ):
         del identity
-        isin, series = group["isin"][0], group["series"][0]
+        instrument_id, series = (
+            group["exchange_instrument_id"][0],
+            group["series"][0],
+        )
+        duplicate_dates = (
+            group.group_by("date").len().filter(pl.col("len") > 1).sort("date")
+        )
+        if duplicate_dates.height:
+            examples = ", ".join(
+                day.isoformat() for day in duplicate_dates["date"].head(5).to_list()
+            )
+            raise ResearchInputPreflightError(
+                "Ambiguous panel date/exchange-instrument-ID/series rows for "
+                f"{instrument_id}/{series}: {examples}"
+            )
         matched = sorted(
             (
-                action
-                for action in actions
-                if (action.isin or "").upper() == isin.upper()
-                and (action.series or "").upper() == series.upper()
+                item.action
+                for item in actions
+                if item.exchange_instrument_id == instrument_id
+                and item.resolution.series.upper() == series.upper()
             ),
             key=lambda action: (action.ex_date, action.event_id),
         )
@@ -543,10 +666,37 @@ def build_eq_research_inputs(
         for row in frame.iter_rows(named=True)
         if row["trade_date"] is not None
     } | set(decision_dates))
-    partition_paths = [_partition_path(data_dir, day) for day in required_dates]
+    panel_trade_dates = sorted({
+        row["trade_date"]
+        for frame in universe.rows
+        for row in frame.iter_rows(named=True)
+        if row["trade_date"] is not None
+    })
+    panel_start = min(panel_trade_dates)
+    panel_end = max(panel_trade_dates)
+    action_dates = {
+        item.action.ex_date
+        for item in resolved_actions
+        if panel_start < item.action.ex_date <= panel_end
+    }
+    required_dates = sorted(set(required_dates) | action_dates)
+    available_partition_dates = [
+        day for day in required_dates if _partition_path(data_dir, day).is_file()
+    ]
+    partition_paths = [
+        _partition_path(data_dir, day) for day in available_partition_dates
+    ]
     raw = _read_raw_partitions(partition_paths)
     _assert_unique_market_identities(raw)
     panel, panel_exclusions = _eligible_market_rows(universe.rows, raw)
+    resolved_actions, action_evidence = _validate_action_market_evidence(
+        resolved_actions,
+        raw,
+        panel_start,
+        panel_end,
+        action_counts,
+        excluded_ids,
+    )
     adjusted = _apply_actions(panel, resolved_actions)
     _assert_unique_market_identities(adjusted)
     adjustment_errors = (
@@ -602,6 +752,13 @@ def build_eq_research_inputs(
         ),
         "decision_dates": [day.isoformat() for day in decision_dates],
         "required_partition_dates": [day.isoformat() for day in required_dates],
+        "action_evidence_partition_dates": [
+            day.isoformat() for day in sorted(action_dates)
+        ],
+        "missing_action_evidence_partition_dates": [
+            day.isoformat()
+            for day in sorted(action_dates - set(available_partition_dates))
+        ],
         "missing_required_date_partitions": [],
         "missing_exact_mii_decision_dates": [],
         "status_input": str(status_path),
@@ -631,10 +788,11 @@ def build_eq_research_inputs(
         "action_counts": action_counts,
         "resolved_split_bonus_action_count": len(resolved_actions),
         "resolved_split_bonus_action_ids": sorted(
-            action.event_id for action in resolved_actions
+            item.action.event_id for item in resolved_actions
         ),
+        "resolved_action_market_evidence": action_evidence,
         "applied_action_ids": applied_ids,
-        "excluded_action_ids": excluded_ids,
+        "excluded_action_ids": sorted(set(excluded_ids)),
         "unresolved_action_ids": unresolved_ids,
         "missing_action_resolution_ids": missing_action_resolutions,
         "conflict_counts": {

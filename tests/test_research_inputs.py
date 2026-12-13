@@ -30,7 +30,12 @@ STATUS_FIELDS = [
 ]
 
 
-def _write_status(path: Path, days: list[date]) -> Path:
+def _write_status(
+    path: Path,
+    days: list[date],
+    isin: str = "INE000A01000",
+    instrument_id: str = "1001",
+) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=STATUS_FIELDS)
@@ -42,8 +47,8 @@ def _write_status(path: Path, days: list[date]) -> Path:
                 "segment": "CM",
                 "symbol": "ABC",
                 "series": "EQ",
-                "isin": "INE000A01000",
-                "exchange_instrument_id": "1001",
+                "isin": isin,
+                "exchange_instrument_id": instrument_id,
                 "instrument_name": "ABC LTD",
                 "normal_market_status": "6",
                 "normal_market_eligibility": "1",
@@ -54,7 +59,40 @@ def _write_status(path: Path, days: list[date]) -> Path:
     return path
 
 
-def _market_row(day: date, close: float, row_number: int = 2) -> dict:
+def _write_identity_statuses(
+    path: Path,
+    rows: list[tuple[date, str, str]],
+) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=STATUS_FIELDS)
+        writer.writeheader()
+        for day, isin, instrument_id in rows:
+            writer.writerow({
+                "observation_date": day.isoformat(),
+                "exchange": "NSE",
+                "segment": "CM",
+                "symbol": "ABC",
+                "series": "EQ",
+                "isin": isin,
+                "exchange_instrument_id": instrument_id,
+                "instrument_name": "ABC LTD",
+                "normal_market_status": "6",
+                "normal_market_eligibility": "1",
+                "deletion_flag": "N",
+                "source": "NSE CM MII Security File",
+                "source_url": "snapshot://mii",
+            })
+    return path
+
+
+def _market_row(
+    day: date,
+    close: float,
+    row_number: int = 2,
+    isin: str = "INE000A01000",
+    instrument_id: str = "1001",
+) -> dict:
     return {
         "date": day,
         "business_date": day,
@@ -62,8 +100,8 @@ def _market_row(day: date, close: float, row_number: int = 2) -> dict:
         "segment": "CM",
         "symbol": "ABC",
         "series": "EQ",
-        "isin": "INE000A01000",
-        "exchange_instrument_id": "1001",
+        "isin": isin,
+        "exchange_instrument_id": instrument_id,
         "instrument_type": "STK",
         "session_id": "F1",
         "open": close,
@@ -105,7 +143,7 @@ def _action() -> CorporateAction:
     return CorporateAction(
         symbol="ABC",
         series="EQ",
-        isin="INE000A01000",
+        isin=None,
         action_type="split",
         ex_date=date(2025, 1, 2),
         source="NSE",
@@ -117,6 +155,8 @@ def _write_actions(
     root: Path,
     action: CorporateAction,
     resolved: bool = True,
+    resolution_isin: str = "INE000A01000",
+    instrument_ids: tuple[str, ...] = ("1001",),
 ) -> tuple[Path, Path]:
     actions = root / "actions.csv"
     resolutions = root / "resolutions.csv"
@@ -127,7 +167,7 @@ def _write_actions(
             symbol=action.symbol,
             resolved_symbol=action.symbol,
             series=action.series or "EQ",
-            isin=action.isin or "",
+            isin=resolution_isin,
             action_type=action.action_type,
             ex_date=action.ex_date,
             resolution_status=(
@@ -136,6 +176,7 @@ def _write_actions(
                 else "unresolved_no_exact_date_identity_evidence"
             ),
             reason="synthetic exact identity evidence",
+            exchange_instrument_ids=instrument_ids,
         )
     ], resolutions)
     return actions, resolutions
@@ -268,6 +309,161 @@ def test_unresolved_action_is_excluded_without_identity_bridging(tmp_path):
     assert result.rows["adjustment_factor"].to_list() == [1.0]
     assert result.summary["action_counts"]["unresolved_actions"] == 1
     assert len(result.summary["unresolved_action_ids"]) == 1
+
+
+def test_blank_action_isin_uses_exact_resolved_instrument_predecessor_chain(tmp_path):
+    old_isin = "INE0CJD01011"
+    new_isin = "INE0CJD01029"
+    instrument_id = "27084"
+    status = _write_identity_statuses(tmp_path / "statuses.csv", [
+        (date(2024, 12, 31), old_isin, instrument_id),
+        (date(2025, 1, 1), new_isin, instrument_id),
+    ])
+    raw = tmp_path / "raw"
+    _write_market(raw, date(2024, 12, 31), [
+        _market_row(
+            date(2024, 12, 31), 100.0, isin=old_isin,
+            instrument_id=instrument_id,
+        )
+    ])
+    _write_market(raw, date(2025, 1, 1), [
+        _market_row(
+            date(2025, 1, 1), 102.0, isin=old_isin,
+            instrument_id=instrument_id,
+        )
+    ])
+    _write_market(raw, date(2025, 1, 2), [
+        _market_row(
+            date(2025, 1, 2), 52.0, isin=new_isin,
+            instrument_id=instrument_id,
+        )
+    ])
+    actions, resolutions = _write_actions(
+        tmp_path,
+        _action(),
+        resolution_isin=new_isin,
+        instrument_ids=(instrument_id,),
+    )
+
+    result = build_eq_research_inputs(
+        status, actions, resolutions, raw, tmp_path / "output",
+        date(2024, 12, 31), date(2025, 1, 1),
+    )
+
+    assert result.rows["isin"].to_list() == [old_isin, new_isin]
+    assert result.rows["exchange_instrument_id"].to_list() == [
+        instrument_id, instrument_id,
+    ]
+    assert result.rows["adjustment_factor"].to_list() == [0.5, 1.0]
+    assert result.rows["adjusted_close"].to_list() == [51.0, 52.0]
+    evidence = result.summary["resolved_action_market_evidence"][0]
+    assert evidence["canonical_action_isin"] == ""
+    assert evidence["resolved_isin"] == new_isin
+    assert evidence["exchange_instrument_id"] == instrument_id
+    assert result.summary["applied_action_ids"] == [_action().event_id]
+
+
+def test_mismatched_instrument_id_does_not_bridge_predecessor(tmp_path):
+    old_isin = "INE0CJD01011"
+    new_isin = "INE0CJD01029"
+    status = _write_identity_statuses(tmp_path / "statuses.csv", [
+        (date(2024, 12, 31), old_isin, "9999"),
+        (date(2025, 1, 1), new_isin, "27084"),
+    ])
+    raw = tmp_path / "raw"
+    _write_market(raw, date(2024, 12, 31), [
+        _market_row(
+            date(2024, 12, 31), 100.0, isin=old_isin, instrument_id="9999"
+        )
+    ])
+    _write_market(raw, date(2025, 1, 1), [
+        _market_row(
+            date(2025, 1, 1), 102.0, isin=old_isin, instrument_id="9999"
+        )
+    ])
+    _write_market(raw, date(2025, 1, 2), [
+        _market_row(
+            date(2025, 1, 2), 52.0, isin=new_isin, instrument_id="27084"
+        )
+    ])
+    actions, resolutions = _write_actions(
+        tmp_path,
+        _action(),
+        resolution_isin=new_isin,
+        instrument_ids=("27084",),
+    )
+
+    result = build_eq_research_inputs(
+        status, actions, resolutions, raw, tmp_path / "output",
+        date(2024, 12, 31), date(2025, 1, 1),
+    )
+
+    assert result.rows["exchange_instrument_id"].to_list() == ["9999", "27084"]
+    assert result.rows["adjustment_factor"].to_list() == [1.0, 1.0]
+    assert result.rows["applied_action_ids"].to_list() == ["", ""]
+
+
+def test_action_ex_date_mismatched_instrument_id_is_not_validated(tmp_path):
+    status, actions, resolutions, raw, _ = _inputs(
+        tmp_path,
+        status_days=[date(2024, 12, 31), date(2025, 1, 1)],
+        market_days=(date(2024, 12, 31), date(2025, 1, 1)),
+    )
+    _write_market(
+        raw,
+        date(2025, 1, 2),
+        [_market_row(
+            date(2025, 1, 2), 50.0,
+            isin="INE000A01000", instrument_id="9999",
+        )],
+    )
+
+    result = build_eq_research_inputs(
+        status, actions, resolutions, raw, tmp_path / "output",
+        date(2024, 12, 31), date(2025, 1, 1),
+    )
+
+    assert result.summary["action_counts"]["missing_exact_event_market_row"] == 1
+    assert result.summary["resolved_action_market_evidence"] == []
+    assert result.rows["adjustment_factor"].to_list() == [1.0]
+
+
+def test_multiple_panel_isins_on_same_date_and_instrument_are_rejected(tmp_path):
+    status = _write_identity_statuses(tmp_path / "statuses.csv", [
+        (date(2025, 1, 1), "INE000A01000", "1001"),
+        (date(2025, 1, 1), "INE000B01000", "1001"),
+    ])
+    raw = tmp_path / "raw"
+    _write_market(raw, date(2025, 1, 1), [
+        _market_row(
+            date(2025, 1, 1), 100.0, isin="INE000A01000",
+            instrument_id="1001", row_number=2,
+        ),
+        _market_row(
+            date(2025, 1, 1), 100.0, isin="INE000B01000",
+            instrument_id="1001", row_number=3,
+        ),
+    ])
+    _write_market(raw, date(2025, 1, 2), [
+        _market_row(
+            date(2025, 1, 2), 50.0, isin="INE000A01000",
+            instrument_id="1001", row_number=2,
+        ),
+        _market_row(
+            date(2025, 1, 2), 50.0, isin="INE000B01000",
+            instrument_id="1001", row_number=3,
+        ),
+    ])
+    actions, resolutions = _write_actions(tmp_path, _action())
+
+    with pytest.raises(
+        ResearchInputPreflightError,
+        match="Ambiguous panel date/exchange-instrument-ID",
+    ):
+        build_eq_research_inputs(
+            status, actions, resolutions, raw, tmp_path / "output",
+            date(2025, 1, 1), date(2025, 1, 1),
+        )
 
 
 def test_expected_session_dates_parser_accepts_lines_and_csv(tmp_path):
