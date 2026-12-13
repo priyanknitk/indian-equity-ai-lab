@@ -575,4 +575,4 @@ def test_duplicate_null_isin_predecessor_is_deduplicated_after_identity_union(tm
 
     assert rows[0]["audit_status"] == "ready_for_review"
     assert rows[0]["previous_bar_date"] == "2024-01-01"
-    assert rows[0]["previous_bar_identity_match"] == "event_instrument_id_and_series"
+    assert rows[0]["previous_bar_identity_match"] == "isin_and_event_instrument_id_series"
