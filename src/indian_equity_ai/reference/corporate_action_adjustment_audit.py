@@ -238,6 +238,29 @@ def build_corporate_action_adjustment_audit(
             rows.append(row)
             continue
 
+        ex_record = None
+        if provider == ALL_SERIES_PROVIDER:
+            assert all_series is not None
+            ex_day = all_series.filter(
+                (pl.col("date") == action.ex_date)
+                & (pl.col("symbol") == symbol)
+                & (pl.col("series") == series)
+            )
+            if isin:
+                ex_day = ex_day.filter(pl.col("isin") == isin)
+            if ex_day.height > 1:
+                row["audit_status"] = "ambiguous_market_rows"
+                row["interpretation"] = "Multiple exact ex-date identity rows exist; no arbitrary row was selected."
+                rows.append(row)
+                continue
+            if not ex_day.is_empty():
+                ex_record = ex_day.row(0, named=True)
+                row["ex_date_symbol"] = ex_record.get("symbol") or ""
+                row["ex_date_series"] = ex_record.get("series") or ""
+                row["ex_date_isin"] = ex_record.get("isin") or ""
+                for field in ("open", "high", "low", "close", "volume"):
+                    row[f"ex_date_{field}"] = _number(ex_record.get(field))
+
         if provider == ALL_SERIES_PROVIDER:
             assert all_series is not None
             bars, method, error = _select_identity_bars(
@@ -272,25 +295,20 @@ def build_corporate_action_adjustment_audit(
             row["market_identity_match"] = "provider_symbol_dataset"
             identity_methods["provider_symbol_dataset"] = identity_methods.get("provider_symbol_dataset", 0) + 1
 
-        ex_day = bars.filter(pl.col("date") == action.ex_date)
-        if provider == ALL_SERIES_PROVIDER:
-            ex_day = ex_day.filter(
-                (pl.col("symbol") == symbol) & (pl.col("series") == series)
-            )
-            if isin:
-                ex_day = ex_day.filter(pl.col("isin") == isin)
-        if ex_day.height > 1:
-            row["audit_status"] = "ambiguous_market_rows"
-            row["interpretation"] = "Multiple exact ex-date identity rows exist; no arbitrary row was selected."
-            rows.append(row)
-            continue
-        ex_record = ex_day.row(0, named=True) if not ex_day.is_empty() else None
-        if ex_record is not None:
-            row["ex_date_symbol"] = ex_record.get("symbol") or ""
-            row["ex_date_series"] = ex_record.get("series") or ""
-            row["ex_date_isin"] = ex_record.get("isin") or ""
-            for field in ("open", "high", "low", "close", "volume"):
-                row[f"ex_date_{field}"] = _number(ex_record.get(field))
+        if provider != ALL_SERIES_PROVIDER:
+            ex_day = bars.filter(pl.col("date") == action.ex_date)
+            if ex_day.height > 1:
+                row["audit_status"] = "ambiguous_market_rows"
+                row["interpretation"] = "Multiple candidate ex-date rows exist; no arbitrary row was selected."
+                rows.append(row)
+                continue
+            ex_record = ex_day.row(0, named=True) if not ex_day.is_empty() else None
+            if ex_record is not None:
+                row["ex_date_symbol"] = ex_record.get("symbol") or ""
+                row["ex_date_series"] = ex_record.get("series") or ""
+                row["ex_date_isin"] = ex_record.get("isin") or ""
+                for field in ("open", "high", "low", "close", "volume"):
+                    row[f"ex_date_{field}"] = _number(ex_record.get(field))
 
         previous = bars.filter(pl.col("date") < action.ex_date).sort("date").tail(1)
         if previous.is_empty():
