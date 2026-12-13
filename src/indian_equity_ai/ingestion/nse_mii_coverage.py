@@ -170,10 +170,9 @@ def build_nse_mii_corporate_action_coverage(
         and item.source == "NSE CM MII Security File"
     ]
     snapshot_dates = {item.observation_date for item in mii_observations}
-    exact_keys = {
-        (item.observation_date, item.symbol, item.series): item.isin
-        for item in mii_observations
-    }
+    exact_keys: dict[tuple[date, str, str], set[str | None]] = defaultdict(set)
+    for item in mii_observations:
+        exact_keys[(item.observation_date, item.symbol, item.series)].add(item.isin)
     rows: list[dict[str, object]] = []
     status_counts: Counter[str] = Counter()
     series_counts: dict[str, Counter[str]] = defaultdict(Counter)
@@ -190,12 +189,16 @@ def build_nse_mii_corporate_action_coverage(
             status = "no_mii_snapshot_on_ex_date"
             observed_isin = None
         else:
-            observed_isin = exact_keys.get(
-                (action.ex_date, action.symbol, series)
+            observed_isins = exact_keys.get(
+                (action.ex_date, action.symbol, series), set()
             )
-            if (action.ex_date, action.symbol, series) not in exact_keys:
+            non_empty_isins = {value for value in observed_isins if value}
+            observed_isin = next(iter(non_empty_isins)) if len(non_empty_isins) == 1 else None
+            if not observed_isins:
                 status = "symbol_series_not_in_ex_date_snapshot"
-            elif action.isin and observed_isin and action.isin != observed_isin:
+            elif len(non_empty_isins) > 1:
+                status = "conflicting_mii_identity_observations"
+            elif action.isin and non_empty_isins and action.isin not in non_empty_isins:
                 status = "isin_mismatch"
             else:
                 status = "exact_symbol_series_match"
