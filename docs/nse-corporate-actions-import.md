@@ -14,7 +14,7 @@ ieal import-nse-corporate-actions \
   --output data/reference/corporate_actions.csv
 ```
 
-The output is the project's canonical corporate-action CSV and can be loaded with `read_corporate_actions_csv`. The original downloaded file should be retained separately with its retrieval date; the normalized rows record the retrieval date and NSE source URL.
+The output is the project's canonical corporate-action CSV and can be loaded with `read_corporate_actions_csv`. The original downloaded file should be retained separately with its retrieval date; the normalized rows record the retrieval date and NSE source URL. The exchange `Series` value is retained and should be used with symbol and ex-date for exact-day identity resolution.
 
 ## Purpose parsing policy
 

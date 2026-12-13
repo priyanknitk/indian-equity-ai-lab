@@ -58,14 +58,15 @@ def test_split_requires_positive_share_ratio():
 def test_csv_import_requires_provenance_and_parses_dates(tmp_path):
     path = tmp_path / "actions.csv"
     path.write_text(
-        "symbol,isin,action_type,ex_date,announcement_date,record_date,"
+        "symbol,series,isin,action_type,ex_date,announcement_date,record_date,"
         "shares_per_old_share,cash_amount,purpose,source,source_url\n"
-        "RELIANCE,INE002A01018,bonus,2024-09-26,2024-08-29,,2,,,NSE,https://nseindia.com\n",
+        "RELIANCE,EQ,INE002A01018,bonus,2024-09-26,2024-08-29,,2,,,NSE,https://nseindia.com\n",
         encoding="utf-8",
     )
     events = read_corporate_actions_csv(path)
     assert len(events) == 1
     assert events[0].isin == "INE002A01018"
+    assert events[0].series == "EQ"
     assert events[0].ex_date == date(2024, 9, 26)
     assert events[0].shares_per_old_share == Decimal(2)
     assert events[0].event_id

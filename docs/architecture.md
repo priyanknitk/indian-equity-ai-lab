@@ -25,3 +25,6 @@ identity-observation model must remain separate from OHLCV and from explicit
 symbol-transition records. Split/bonus adjustment factors are a derived layer;
 dividends, rights issues, mergers and demergers require separately specified
 methodologies before they can affect returns.
+
+See [Security identity](security-identity.md) for the exact-date observation,
+security-status snapshot, transition, and resolver contracts.

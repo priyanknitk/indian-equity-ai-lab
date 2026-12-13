@@ -57,6 +57,8 @@ The report is written to `data/reconciliation/summary.json` and `issues.parquet`
 Data is stored under `data/raw/provider=<provider>/interval=1d/`. The `data/` directory is intentionally excluded from version control.
 
 See [docs/data-sources.md](docs/data-sources.md) for source details, usage, data semantics, reconciliation, and licensing.
+See [docs/security-identity.md](docs/security-identity.md) for NSE identity
+observations, status snapshots, symbol transitions, and exact-date resolution.
 
 ## Repository layout
 

@@ -7,6 +7,7 @@ Corporate actions are stored separately from raw daily bars. The canonical inter
 Required fields:
 
 - `symbol` or `isin`: at least one stable identifier. Prefer ISIN when it has been verified against an exchange security master.
+- `series`: optional exchange series such as `EQ` or `SM`; retained from the NSE export to disambiguate symbol-keyed events before ISIN enrichment.
 - `action_type`: `split`, `bonus`, `dividend`, `interest`, `rights`, `buyback`, or `other`.
 - `ex_date`: the date from which the security trades with the corporate action reflected in its price.
 - `source`: where the event was obtained (for example, the NSE corporate-actions export).

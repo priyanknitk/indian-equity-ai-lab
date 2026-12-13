@@ -32,9 +32,11 @@ class CorporateAction:
     source_url: str = ""
     retrieved_on: date | None = None
     event_id: str = ""
+    series: str | None = None
 
     def __post_init__(self) -> None:
         symbol = self.symbol.strip().upper()
+        series = self.series.strip().upper() if self.series else None
         isin = self.isin.strip().upper() if self.isin else None
         action_type = self.action_type.strip().lower()
         if not symbol and not isin:
@@ -52,20 +54,21 @@ class CorporateAction:
         if self.cash_amount is not None and self.cash_amount < 0:
             raise ValueError("cash_amount cannot be negative")
         object.__setattr__(self, "symbol", symbol)
+        object.__setattr__(self, "series", series)
         object.__setattr__(self, "isin", isin)
         object.__setattr__(self, "action_type", action_type)
         if not self.event_id:
-            identity = "|".join(
-                str(value)
-                for value in (
-                    isin or symbol,
-                    action_type,
-                    self.ex_date.isoformat(),
-                    self.shares_per_old_share or "",
-                    self.cash_amount or "",
-                    self.purpose.strip(),
-                )
-            )
+            identity_values = [isin or symbol]
+            if series and not isin:
+                identity_values.append(series)
+            identity_values.extend([
+                action_type,
+                self.ex_date.isoformat(),
+                self.shares_per_old_share or "",
+                self.cash_amount or "",
+                self.purpose.strip(),
+            ])
+            identity = "|".join(str(value) for value in identity_values)
             object.__setattr__(self, "event_id", hashlib.sha256(identity.encode()).hexdigest())
 
 
@@ -98,6 +101,7 @@ def read_corporate_actions_csv(path: Path) -> list[CorporateAction]:
                 actions.append(
                     CorporateAction(
                         symbol=row.get("symbol", ""),
+                        series=row.get("series") or None,
                         isin=row.get("isin") or None,
                         action_type=row["action_type"],
                         ex_date=date.fromisoformat(row["ex_date"].strip()),

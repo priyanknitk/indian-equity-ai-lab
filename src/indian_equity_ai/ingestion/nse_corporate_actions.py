@@ -19,7 +19,7 @@ NSE_DATA_PORTAL_URL = "https://data.nseindia.com/corporate-actions"
 NSE_SOURCE = "NSE corporate actions CSV export"
 
 _CANONICAL_FIELDS = [
-    "symbol", "isin", "action_type", "ex_date", "announcement_date",
+    "symbol", "series", "isin", "action_type", "ex_date", "announcement_date",
     "record_date", "shares_per_old_share", "cash_amount", "purpose",
     "source", "source_url", "retrieved_on",
 ]
@@ -145,6 +145,7 @@ def read_nse_corporate_actions_csv(
 
         for line_number, row in enumerate(reader, start=2):
             symbol = _field(row, "Symbol", "Security Symbol").upper()
+            series = _field(row, "Series", "Security Series").upper() or None
             purpose = _field(row, "Purpose")
             try:
                 ex_date = _parse_date(_field(row, "Ex-Date", "ExDate", "Ex Dt"))
@@ -155,6 +156,7 @@ def read_nse_corporate_actions_csv(
                 action_type, ratio, cash = _parse_purpose(purpose)
                 action = CorporateAction(
                     symbol=symbol,
+                    series=series,
                     action_type=action_type,
                     ex_date=ex_date,
                     record_date=_parse_date(_field(row, "Record Date", "RecordDate")),
@@ -189,6 +191,7 @@ def write_canonical_corporate_actions_csv(
         for action in actions:
             writer.writerow({
                 "symbol": action.symbol,
+                "series": action.series or "",
                 "isin": action.isin or "",
                 "action_type": action.action_type,
                 "ex_date": action.ex_date.isoformat(),
