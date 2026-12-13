@@ -89,3 +89,34 @@ does not erase evidence that the ex-date row exists.
 This rule uses the instrument ID already retained in the exact-date identity
 resolution; it does not alter canonical corporate actions or identity
 resolution, infer validity intervals, or use nearest-date matching.
+
+
+
+## Predecessor freshness diagnostics
+
+For the NSE all-series provider, the audit derives the exchange-session
+calendar from the dates of published `date=YYYY-MM-DD.parquet` Bhavcopy
+partitions. This counts actual published CM sessions, including exceptional
+weekend sessions, and does not assume that every weekday was a trading day.
+
+The audit reports:
+
+- `calendar_days_from_previous_bar`: elapsed calendar days.
+- `nse_sessions_since_previous_bar`: published NSE CM sessions strictly after
+  the predecessor date through and including the action ex-date.
+- `previous_bar_freshness_status`: `current`, `stale`, or `unavailable`.
+
+A predecessor is considered current only when it is separated from the ex-date
+by at most one published NSE CM session. A larger gap is classified as
+`stale_previous_bar` when an exact ex-date market row exists. Its OHLCV and
+identity remain visible for diagnosis, but it is not used to calculate
+corporate-action price-ratio deviations. If the ex-date row is absent, the
+event remains `missing_ex_date_bar`; freshness is still reported independently
+when a predecessor exists.
+
+The session count is based on the presence of the all-series date partitions,
+not on whether the particular security traded on each session. Therefore a
+security with no bar on an intervening exchange session is correctly treated
+as having a stale predecessor. This is a freshness diagnostic, not evidence of
+delisting, suspension reason, or incorrect market data. Raw market data and
+identity resolution remain unchanged.
