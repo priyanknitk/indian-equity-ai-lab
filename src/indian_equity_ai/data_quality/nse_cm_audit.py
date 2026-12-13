@@ -234,7 +234,7 @@ def run_nse_cm_quality_audit(
         .group_by(["date", "symbol", "series"])
         .agg(
             pl.col("isin").n_unique().alias("distinct_isins"),
-            pl.col("isin").unique().sort().alias("isins"),
+            pl.col("isin").unique().sort().list.join("|").alias("isins"),
             pl.len().alias("rows"),
         )
         .filter(pl.col("distinct_isins") > 1)
