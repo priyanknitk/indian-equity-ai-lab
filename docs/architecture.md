@@ -13,3 +13,8 @@ Market data provider -> ingestion adapter -> raw immutable files -> validation a
 5. Make feature calculations deterministic and testable.
 6. Keep strategy decisions separate from risk controls and execution.
 7. Do not add broker execution in the initial research milestone.
+
+
+## Reference data and corporate actions
+
+Corporate-action events and security identity mappings are separate reference datasets with source provenance. Raw OHLCV is immutable. Split/bonus adjustment factors are a derived layer; dividends, rights issues, mergers and demergers require separately specified methodologies before they can affect returns.
