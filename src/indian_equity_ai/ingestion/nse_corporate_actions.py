@@ -101,7 +101,7 @@ def _parse_purpose(purpose: str) -> tuple[str, Decimal | None, Decimal | None]:
         amount = re.search(
             r"(?:RS\.?|RE\.?)\s*([\d,.]+)\s*(?:PER\s+SHARE)?", upper
         )
-        return "dividend", _decimal(amount.group(1)) if amount else None, None
+        return "dividend", None, _decimal(amount.group(1)) if amount else None
 
     if "RIGHT" in upper:
         return "rights", None, None
