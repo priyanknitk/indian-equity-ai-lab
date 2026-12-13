@@ -1,6 +1,6 @@
+import zipfile
 from datetime import date
 from io import BytesIO
-import zipfile
 
 from indian_equity_ai.ingestion import nse_bhavcopy
 
