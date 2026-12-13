@@ -45,6 +45,35 @@ The caller must scope the supplied actions to the security being adjusted.
 The factor builder accepts an iterable of events and does not itself partition
 events by symbol or ISIN.
 
+## Empirical audit command
+
+Run the event-level diagnostic against the stored raw daily bars and the exact-date
+identity resolver output:
+
+```bash
+uv run ieal audit-corporate-action-adjustments \
+  --actions data/reference/corporate_actions.csv \
+  --resolutions data/corporate_action_identity_audit/resolutions.csv \
+  --data-dir data/raw \
+  --provider tejhq \
+  --output-dir data/corporate_action_adjustment_audit
+```
+
+The command writes `corporate_action_adjustment_audit.csv` and `summary.json`.
+For each split/bonus event it reports the previous available bar, ex-date OHLCV,
+expected post/pre price scale (`1 / shares_per_old_share`), observed ex-date
+open/close relative to the previous close, and percentage deviation from the
+expected scale. It uses the resolved symbol to locate the corresponding stored
+Parquet dataset.
+
+Statuses distinguish unresolved identity, missing symbol datasets, missing
+previous bars, missing ex-date bars, and events with both required bars.
+A missing bar is reported as a data condition; it is not treated as delisting
+or as proof that an event is invalid. The command never writes to Parquet or
+changes canonical action/resolution records. No pass/fail deviation threshold
+is applied because price movement and market microstructure make continuity
+a diagnostic rather than a correctness assertion.
+
 ## What these tests do not prove
 
 Passing unit tests proves arithmetic and cutoff semantics, not that NSE event
