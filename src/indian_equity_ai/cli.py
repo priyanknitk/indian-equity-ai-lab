@@ -316,10 +316,10 @@ def resolve_corporate_action_identities_command(
         "--actions",
         help="Canonical corporate-actions CSV",
     ),
-    identity_file: Path = typer.Option(
-        Path("data/reference/identity_observations.csv"),
+    identity_files: list[Path] = typer.Option(
+        [Path("data/reference/identity_observations.csv")],
         "--identities",
-        help="Exact-date NSE MII identity-observation CSV",
+        help="Exact-date NSE MII identity-observation CSV; repeat for multiple snapshots",
     ),
     market_identity_file: Path | None = typer.Option(
         Path("data/reference/market_identity_observations.csv"),
@@ -338,17 +338,18 @@ def resolve_corporate_action_identities_command(
     ),
 ) -> None:
     """Resolve corporate actions from exact-date identity evidence, not OHLCV bars."""
-    for path, label in (
-        (actions_file, "Corporate-actions"),
-        (identity_file, "Identity-observations"),
-    ):
+    if not actions_file.exists():
+        raise typer.BadParameter(f"Corporate-actions file not found: {actions_file}")
+    for path in identity_files:
         if not path.exists():
-            raise typer.BadParameter(f"{label} file not found: {path}")
+            raise typer.BadParameter(f"Identity-observations file not found: {path}")
     if transitions_file is not None and not transitions_file.exists():
         raise typer.BadParameter(f"Symbol-transitions file not found: {transitions_file}")
 
     actions = read_corporate_actions_csv(actions_file)
-    observations = read_identity_observations_csv(identity_file)
+    observations = []
+    for path in identity_files:
+        observations.extend(read_identity_observations_csv(path))
     if market_identity_file is not None and market_identity_file.exists():
         observations.extend(read_identity_observations_csv(market_identity_file))
     transitions = (

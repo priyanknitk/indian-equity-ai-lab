@@ -88,6 +88,9 @@ uv run ieal resolve-corporate-action-identities \
   --output-dir data/corporate_action_identity_audit
 ```
 
+Repeat `--identities` for multiple dated MII snapshot files. The market-derived
+identity file is optional and is included when present.
+
 The command writes:
 
 - `resolutions.csv`: one row per action, including status, reason, resolved
