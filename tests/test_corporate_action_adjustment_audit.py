@@ -5,11 +5,15 @@ import polars as pl
 
 from indian_equity_ai.reference.corporate_action_adjustment_audit import (
     build_corporate_action_adjustment_audit,
+    run_corporate_action_adjustment_comparison,
 )
 from indian_equity_ai.reference.corporate_action_resolution import (
     CorporateActionIdentityResolution,
 )
-from indian_equity_ai.reference.corporate_actions import CorporateAction\nfrom indian_equity_ai.reference.corporate_action_resolution import (\n    write_corporate_action_resolution_csv,\n)
+from indian_equity_ai.reference.corporate_actions import CorporateAction
+from indian_equity_ai.reference.corporate_action_resolution import (
+    write_corporate_action_resolution_csv,
+)
 
 
 def test_audit_reports_expected_and_observed_price_scale_without_mutating_raw_bars(tmp_path):
@@ -255,11 +259,11 @@ def test_provider_comparison_reports_events_recovered_by_all_series_data(tmp_pat
     _write_all_series_day(data_dir, "2024-01-02", [
         _all_series_row("2024-01-02", "NEW", "SM", "INE000A01000", 51.0),
     ])
-    event, resolution = _all_series_event_and_resolution()
+    _, resolution = _all_series_event_and_resolution()
     actions_path = tmp_path / "actions.csv"
     actions_path.write_text(
         "symbol,series,isin,action_type,ex_date,shares_per_old_share,source\\n"
-        "NEW,SM,INE000A01000,split,2024-01-02,2,NSE\\n",
+        "NEW,SM,INE000A01000,split,2024-01-02,2,NSE\n",
         encoding="utf-8",
     )
     resolutions_path = tmp_path / "resolutions.csv"
