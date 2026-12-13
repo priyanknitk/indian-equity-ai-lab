@@ -26,6 +26,9 @@ SYMBOLS_FILE_OPTION = typer.Option(
 OUTPUT_FILE_OPTION = typer.Option(
     Path("config/instruments.csv"), help="Output CSV instrument mapping"
 )
+RECONCILIATION_OUTPUT_OPTION = typer.Option(
+    Path("data/reconciliation"), help="Directory for issues.parquet and summary.json"
+)
 
 
 def _read_symbols(path: Path) -> list[str]:
@@ -94,9 +97,7 @@ def reconcile(
     data_dir: Path = DATA_DIR_OPTION,
     left_provider: str = typer.Option("tejhq", help="First provider directory name"),
     right_provider: str = typer.Option("nse_bhavcopy", help="Second provider directory name"),
-    output_dir: Path = typer.Option(
-        Path("data/reconciliation"), help="Directory for issues.parquet and summary.json"
-    ),
+    output_dir: Path = RECONCILIATION_OUTPUT_OPTION,
     absolute_tolerance: float = typer.Option(0.01, help="Absolute price tolerance in INR"),
     relative_tolerance: float = typer.Option(1e-6, help="Relative price tolerance"),
     max_lag_days: int = typer.Option(4, help="Calendar-day lag allowed for freshness"),
