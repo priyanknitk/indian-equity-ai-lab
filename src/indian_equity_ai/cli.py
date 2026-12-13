@@ -32,7 +32,10 @@ from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
 from indian_equity_ai.ingestion.tejhq import TejHQHistoricalProvider
 from indian_equity_ai.ingestion.upstox import UpstoxHistoricalProvider
-from indian_equity_ai.reference.corporate_action_adjustment_audit import (\n    run_corporate_action_adjustment_audit,\n)\nfrom indian_equity_ai.reference.corporate_action_gap_audit import (
+from indian_equity_ai.reference.corporate_action_adjustment_audit import (\n    run_corporate_action_adjustment_audit,\n)\nfrom indian_equity_ai.reference.corporate_action_adjustment_audit import (
+    run_corporate_action_adjustment_audit,
+)
+from indian_equity_ai.reference.corporate_action_gap_audit import (
     build_corporate_action_identity_gap_audit,
     read_corporate_action_resolution_csv,
     write_corporate_action_identity_gap_audit,
@@ -176,6 +179,31 @@ CORPORATE_ACTION_GAP_OUTPUT_OPTION = typer.Option(
 )
 
 
+
+
+CORPORATE_ACTION_ADJUSTMENT_ACTIONS_OPTION = typer.Option(
+    Path("data/reference/corporate_actions.csv"),
+    "--actions",
+    help="Canonical corporate-actions CSV",
+)
+CORPORATE_ACTION_ADJUSTMENT_RESOLUTIONS_OPTION = typer.Option(
+    Path("data/corporate_action_identity_audit/resolutions.csv"),
+    "--resolutions",
+    help="Exact-date identity resolver output CSV",
+)
+CORPORATE_ACTION_ADJUSTMENT_DATA_OPTION = typer.Option(
+    Path("data/raw"),
+    "--data-dir",
+    help="Root directory containing provider=*/interval=1d/symbol=*.parquet",
+)
+CORPORATE_ACTION_ADJUSTMENT_PROVIDER_OPTION = typer.Option(
+    "tejhq", "--provider", help="Stored provider directory name (default: tejhq)"
+)
+CORPORATE_ACTION_ADJUSTMENT_OUTPUT_OPTION = typer.Option(
+    Path("data/corporate_action_adjustment_audit"),
+    "--output-dir",
+    help="Directory for event-level CSV and summary.json",
+)
 
 def _read_symbols(path: Path) -> list[str]:
     if not path.exists():
@@ -545,6 +573,34 @@ def audit_corporate_action_identity_gaps_command(
     print(f"Diagnostic categories: {summary['diagnostic_category_counts']}")
     print(f"Detailed gaps: {output_dir / 'gap_details.csv'}")
     print(f"Summary: {output_dir / 'summary.json'}")
+
+
+
+@app.command("audit-corporate-action-adjustments")
+def audit_corporate_action_adjustments_command(
+    actions_file: Path = CORPORATE_ACTION_ADJUSTMENT_ACTIONS_OPTION,
+    resolutions_file: Path = CORPORATE_ACTION_ADJUSTMENT_RESOLUTIONS_OPTION,
+    data_dir: Path = CORPORATE_ACTION_ADJUSTMENT_DATA_OPTION,
+    provider: str = CORPORATE_ACTION_ADJUSTMENT_PROVIDER_OPTION,
+    output_dir: Path = CORPORATE_ACTION_ADJUSTMENT_OUTPUT_OPTION,
+) -> None:
+    """Compare raw pre-ex-date and ex-date bars for split/bonus actions."""
+    if not actions_file.exists():
+        raise typer.BadParameter(f"Corporate-actions file not found: {actions_file}")
+    if not resolutions_file.exists():
+        raise typer.BadParameter(f"Identity resolutions file not found: {resolutions_file}")
+    if not data_dir.exists():
+        raise typer.BadParameter(f"Market data directory not found: {data_dir}")
+    summary = run_corporate_action_adjustment_audit(
+        actions_file, resolutions_file, data_dir, output_dir, provider
+    )
+    print("[bold]Corporate-action split and bonus adjustment audit[/bold]")
+    print(f"Split/bonus actions: {summary['total_split_bonus_actions']}")
+    print(f"Raw pre/ex-date bars available: {summary['rows_with_raw_pre_and_ex_date_bars']}")
+    print(f"Audit statuses: {summary['audit_status_counts']}")
+    print(f"Detailed audit: {output_dir / 'corporate_action_adjustment_audit.csv'}")
+    print(f"Summary: {output_dir / 'summary.json'}")
+    print("[yellow]Price-ratio deviations are diagnostic only; no automatic corrections are made.[/yellow]")
 
 
 @app.command("reconcile")
