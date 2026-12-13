@@ -125,7 +125,8 @@ def build_price_adjustment_factors(
     """Return backward split/bonus factors for each date, on current share basis.
 
     For a bar before an ex-date, multiply OHLC by the product of 1 /
-    shares_per_old_share for all subsequent split and bonus events. Dividends,
+    shares_per_old_share for subsequent split and bonus events up to the selected
+    adjustment date (the latest supplied trading date by default). Dividends,
     rights, buybacks and other actions are deliberately not auto-adjusted.
     """
     dates = sorted(set(trading_dates))
