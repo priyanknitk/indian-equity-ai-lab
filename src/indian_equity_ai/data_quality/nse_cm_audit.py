@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-from collections import Counter
 from pathlib import Path
 
 import polars as pl
@@ -222,7 +221,7 @@ def run_nse_cm_quality_audit(
         str(row["source_generation"]): int(row["len"])
         for row in market.group_by("source_generation").len().to_dicts()
     }
-    dates = market.select(pl.col("date").min(), pl.col("date").max()).row(0)
+    dates = market.select(\n        pl.col("date").min().alias("first"), pl.col("date").max().alias("last")\n    ).row(0)
     manifest_frame = pl.DataFrame(manifest_rows) if manifest_rows else pl.DataFrame()
     manifest_warning_total = (
         int(manifest_frame["warning_rows_manifest"].sum())
