@@ -10,11 +10,11 @@ An open-source research platform for systematic trading, quantitative finance, a
 
 ## Data foundation
 
-The initial data workflow uses two sources:
+The data workflow uses:
 - **TejHQ public Parquet dataset** for historical NSE EQ daily OHLCV backfills.
-- **Official NSE CM-UDiFF Bhavcopy** for direct daily imports and source verification.
+- **Official NSE CM-UDiFF Bhavcopy** for direct daily imports and ingestion consistency checks.
 
-Both write to local Parquet with JSON provenance manifests. The older Upstox adapter remains available but is not required.
+Both write to local Parquet with JSON provenance manifests. The older Upstox adapter remains available but is not required. TejHQ and NSE Bhavcopy share the same underlying exchange publication, so reconciliation validates ingestion consistency rather than providing independent market-price confirmation.
 
 ## Quick start
 
@@ -26,11 +26,13 @@ uv run pytest
 uv run ieal status
 ```
 
-Backfill the starter symbols from TejHQ:
+Backfill the full NSE EQ universe from TejHQ (recommended for research):
 
 ```bash
-uv run ieal ingest-tejhq --start 2018-01-01 --end 2026-12-12
+uv run ieal ingest-tejhq --all-symbols --start 2018-01-01 --end 2026-12-11
 ```
+
+For a quick smoke test, omit `--all-symbols` to ingest only the symbols in `config/symbols.txt`.
 
 Import a published NSE Bhavcopy for a specific trading date:
 
@@ -38,13 +40,13 @@ Import a published NSE Bhavcopy for a specific trading date:
 uv run ieal ingest-nse-bhavcopy --date 2026-12-11
 ```
 
-Compare overlapping source dates, find missing bars and OHLCV differences, and check data freshness:
+Compare OHLCV for shared symbols and separately report universe coverage:
 
 ```bash
 uv run ieal reconcile
 ```
 
-The report is written to `data/reconciliation/summary.json` and `issues.parquet`. Use `--start` and `--end` to narrow the comparison window.
+The report is written to `data/reconciliation/summary.json` and `issues.parquet`. Missing bars for symbols present in both sources and actual OHLCV mismatches are reported as data-quality issues. Symbols present in only one provider are reported separately as coverage differences.
 
 Data is stored under `data/raw/provider=<provider>/interval=1d/`. The `data/` directory is intentionally excluded from version control.
 
@@ -63,7 +65,8 @@ tests/        Automated tests
 ## Important limitations
 
 - Raw OHLCV is unadjusted; corporate actions must be accounted for before long-horizon return calculations.
-- The starter universe is only a smoke-test sample, not a point-in-time universe.
+- Full-universe historical ingestion is not a point-in-time universe. Delisted securities and historical symbol/ISIN changes need separate survivorship-bias treatment.
+- A starter-symbol ingestion is only a smoke-test sample, not a representative or point-in-time universe.
 - TejHQ and NSE Bhavcopy share the same underlying exchange source; comparing them tests ingestion consistency, not independent price discovery.
 - Data availability does not imply redistribution rights.
 - This milestone does not implement live trading or broker order placement.
