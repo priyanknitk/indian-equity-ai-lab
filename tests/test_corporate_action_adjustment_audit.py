@@ -126,3 +126,123 @@ def test_audit_does_not_treat_unresolved_identity_as_market_match(tmp_path):
         [event], [resolution], tmp_path
     )
     assert rows[0]["audit_status"] == "unresolved_identity"
+
+
+def _write_all_series_day(root, day, rows):
+    partition = (
+        root / "provider=nse_cm_all_series" / "interval=1d"
+        / f"year={day[:4]}" / f"date={day}.parquet"
+    )
+    partition.parent.mkdir(parents=True, exist_ok=True)
+    pl.DataFrame(rows).write_parquet(partition)
+
+
+def _all_series_row(day, symbol, series, isin, close):
+    return {
+        "date": date.fromisoformat(day), "symbol": symbol, "series": series,
+        "isin": isin, "open": close, "high": close + 1, "low": close - 1,
+        "close": close, "volume": 1000,
+    }
+
+
+def _all_series_event_and_resolution(isin="INE000A01000", series="SM"):
+    event = CorporateAction(
+        symbol="NEW", series=series, action_type="split",
+        ex_date=date(2024, 1, 2), source="NSE",
+        shares_per_old_share=Decimal(2), isin=isin,
+    )
+    resolution = CorporateActionIdentityResolution(
+        event_id=event.event_id, symbol=event.symbol, resolved_symbol="NEW",
+        series=series, isin=isin or "", action_type="split",
+        ex_date=event.ex_date,
+        resolution_status="resolved_from_exact_identity_observation",
+        reason="Exact-date identity evidence",
+    )
+    return event, resolution
+
+
+def test_all_series_audit_matches_isin_and_series_across_symbol_transition(tmp_path):
+    _write_all_series_day(tmp_path, "2024-01-01", [
+        _all_series_row("2024-01-01", "OLD", "SM", "INE000A01000", 100.0),
+        _all_series_row("2024-01-01", "OLD", "EQ", "INE000A01000", 200.0),
+    ])
+    _write_all_series_day(tmp_path, "2024-01-02", [
+        _all_series_row("2024-01-02", "NEW", "SM", "INE000A01000", 51.0),
+        _all_series_row("2024-01-02", "NEW", "EQ", "INE000A01000", 99.0),
+    ])
+    event, resolution = _all_series_event_and_resolution()
+
+    rows, summary = build_corporate_action_adjustment_audit(
+        [event], [resolution], tmp_path, "nse_cm_all_series"
+    )
+
+    assert rows[0]["audit_status"] == "ready_for_review"
+    assert rows[0]["market_identity_match"] == "isin_and_series"
+    assert rows[0]["previous_bar_symbol"] == "OLD"
+    assert rows[0]["ex_date_symbol"] == "NEW"
+    assert rows[0]["previous_bar_series"] == "SM"
+    assert rows[0]["ex_date_series"] == "SM"
+    assert rows[0]["previous_close"] == 100.0
+    assert rows[0]["ex_date_open"] == 51.0
+    assert summary["identity_match_method_counts"] == {"isin_and_series": 1}
+
+
+def test_all_series_audit_labels_legacy_null_isin_fallback(tmp_path):
+    _write_all_series_day(tmp_path, "2024-01-01", [
+        _all_series_row("2024-01-01", "NEW", "SM", None, 100.0),
+    ])
+    _write_all_series_day(tmp_path, "2024-01-02", [
+        _all_series_row("2024-01-02", "NEW", "SM", None, 51.0),
+    ])
+    event, resolution = _all_series_event_and_resolution()
+
+    rows, _ = build_corporate_action_adjustment_audit(
+        [event], [resolution], tmp_path, "nse_cm_all_series"
+    )
+
+    assert rows[0]["audit_status"] == "ready_for_review"
+    assert rows[0]["market_identity_match"] == "legacy_symbol_series"
+    assert rows[0]["previous_bar_isin"] == ""
+
+
+def test_all_series_audit_rejects_legacy_fallback_when_symbol_series_has_other_isin(tmp_path):
+    _write_all_series_day(tmp_path, "2024-01-01", [
+        _all_series_row("2024-01-01", "NEW", "SM", None, 100.0),
+    ])
+    _write_all_series_day(tmp_path, "2024-01-02", [
+        _all_series_row("2024-01-02", "NEW", "SM", "INE000B01000", 51.0),
+    ])
+    event, resolution = _all_series_event_and_resolution()
+
+    rows, _ = build_corporate_action_adjustment_audit(
+        [event], [resolution], tmp_path, "nse_cm_all_series"
+    )
+
+    assert rows[0]["audit_status"] == "ambiguous_market_identity"
+
+
+def test_all_series_audit_rejects_missing_action_isin_with_multiple_market_isins(tmp_path):
+    _write_all_series_day(tmp_path, "2024-01-01", [
+        _all_series_row("2024-01-01", "NEW", "SM", "INE000A01000", 100.0),
+    ])
+    _write_all_series_day(tmp_path, "2024-01-02", [
+        _all_series_row("2024-01-02", "NEW", "SM", "INE000B01000", 51.0),
+    ])
+    event, resolution = _all_series_event_and_resolution(isin="", series="SM")
+    event = CorporateAction(
+        symbol="NEW", series="SM", action_type="split",
+        ex_date=date(2024, 1, 2), source="NSE",
+        shares_per_old_share=Decimal(2),
+    )
+    resolution = CorporateActionIdentityResolution(
+        event_id=event.event_id, symbol="NEW", resolved_symbol="NEW",
+        series="SM", isin="", action_type="split", ex_date=event.ex_date,
+        resolution_status="resolved_from_exact_identity_observation",
+        reason="Exact-date symbol/series evidence without ISIN",
+    )
+
+    rows, _ = build_corporate_action_adjustment_audit(
+        [event], [resolution], tmp_path, "nse_cm_all_series"
+    )
+
+    assert rows[0]["audit_status"] == "ambiguous_market_identity"
