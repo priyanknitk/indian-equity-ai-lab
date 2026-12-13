@@ -85,6 +85,13 @@ def run_nse_cm_quality_audit(
             continue
 
         actual_rows = frame.height
+        row_dates = frame.select(pl.col("date").cast(pl.String).unique()).to_series().to_list()
+        if row_dates != [file_date]:
+            integrity_issues.append({
+                "date_file": parquet_path.name,
+                "issue": "parquet_date_mismatch",
+                "detail": f"filename={file_date};rows={row_dates}",
+            })
         expected_rows = manifest.get("rows")
         if expected_rows is not None and int(expected_rows) != actual_rows:
             integrity_issues.append({
