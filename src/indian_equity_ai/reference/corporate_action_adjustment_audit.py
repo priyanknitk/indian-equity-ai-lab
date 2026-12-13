@@ -86,7 +86,7 @@ def _load_all_series_candidate_bars(
         if isin:
             predicates.append(
                 ((pl.col("isin") == isin) & (pl.col("series") == series))
-                | (pl.col("isin").is_null() & symbol_series)
+                | symbol_series
             )
         else:
             predicates.append(symbol_series)
