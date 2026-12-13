@@ -39,6 +39,12 @@ Import a daily official NSE Bhavcopy (after the exchange has published it):
 uv run ieal ingest-nse-bhavcopy --date 2026-12-11
 ```
 
+For a multi-session comparison, import a date range (weekends are skipped and missing Bhavcopy files are treated as holidays/not-yet-published):
+
+```bash
+uv run ieal ingest-nse-range --start 2026-12-01 --end 2026-12-11
+```
+
 TejHQ files are stored under `data/raw/provider=tejhq/interval=1d/`; direct exchange files are stored under `data/raw/provider=nse_bhavcopy/interval=1d/`. The same canonical OHLCV schema and JSON provenance manifests are used for both.
 
 ## Data quality and reconciliation
