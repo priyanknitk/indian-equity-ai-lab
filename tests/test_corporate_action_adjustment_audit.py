@@ -450,7 +450,7 @@ def test_all_series_audit_marks_predecessor_stale_by_published_session_dates(tmp
     assert rows[0]["audit_status"] == "stale_previous_bar"
     assert rows[0]["previous_bar_date"] == "2024-01-01"
     assert rows[0]["calendar_days_from_previous_bar"] == 2
-    assert rows[0]["nse_sessions_since_previous_bar"] == 2
+    assert rows[0]["observed_nse_sessions_since_previous_bar"] == 2
     assert rows[0]["previous_bar_freshness_status"] == "stale"
     assert rows[0]["ex_date_close"] == 51.0
     assert summary["audit_status_counts"] == {"stale_previous_bar": 1}
@@ -483,5 +483,40 @@ def test_all_series_audit_counts_friday_to_monday_as_one_session(tmp_path):
 
     assert rows[0]["audit_status"] == "ready_for_review"
     assert rows[0]["calendar_days_from_previous_bar"] == 3
-    assert rows[0]["nse_sessions_since_previous_bar"] == 1
-    assert rows[0]["previous_bar_freshness_status"] == "current"
+    assert rows[0]["observed_nse_sessions_since_previous_bar"] == 1
+    assert rows[0]["previous_bar_freshness_status"] == "within_observed_limit"
+
+
+
+def test_missing_ex_date_keeps_stale_predecessor_freshness_diagnostic(tmp_path):
+    _write_all_series_day(tmp_path, "2024-01-01", [
+        _all_series_row("2024-01-01", "ABC", "SM", "INE000A01000", 100.0),
+    ])
+    _write_all_series_day(tmp_path, "2024-01-02", [
+        _all_series_row("2024-01-02", "OTHER", "EQ", "INE000B01000", 200.0),
+    ])
+    _write_all_series_day(tmp_path, "2024-01-03", [
+        _all_series_row("2024-01-03", "OTHER", "EQ", "INE000B01000", 201.0),
+    ])
+    event, resolution = _all_series_event_and_resolution()
+    event = CorporateAction(
+        symbol=event.symbol, series=event.series, action_type=event.action_type,
+        ex_date=date(2024, 1, 3), source=event.source,
+        shares_per_old_share=event.shares_per_old_share, isin=event.isin,
+    )
+    resolution = CorporateActionIdentityResolution(
+        event_id=event.event_id, symbol=event.symbol, resolved_symbol="ABC",
+        series="SM", isin="INE000A01000", action_type="split",
+        ex_date=event.ex_date,
+        resolution_status="resolved_from_exact_identity_observation",
+        reason="Exact-date identity evidence",
+    )
+
+    rows, _ = build_corporate_action_adjustment_audit(
+        [event], [resolution], tmp_path, "nse_cm_all_series"
+    )
+
+    assert rows[0]["audit_status"] == "missing_ex_date_bar"
+    assert rows[0]["previous_bar_date"] == "2024-01-01"
+    assert rows[0]["observed_nse_sessions_since_previous_bar"] == 2
+    assert rows[0]["previous_bar_freshness_status"] == "stale"
