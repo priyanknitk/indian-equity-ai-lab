@@ -10,7 +10,7 @@ PROVIDER = "nse_cm_all_series"
 REQUIRED_COLUMNS = {
     "date", "symbol", "series", "isin", "open", "high", "low", "close",
     "volume", "source_generation", "source_archive_sha256", "validation_status",
-    "validation_warnings",
+    "validation_warnings", "source_file", "source_row_number",
 }
 
 
@@ -84,6 +84,7 @@ def run_nse_cm_quality_audit(
             })
             continue
 
+        file_date = parquet_path.stem.removeprefix("date=")
         actual_rows = frame.height
         row_dates = frame.select(pl.col("date").cast(pl.String).unique()).to_series().to_list()
         if row_dates != [file_date]:
@@ -110,7 +111,6 @@ def run_nse_cm_quality_audit(
             })
 
         manifest_date = str(manifest.get("trading_date") or "")
-        file_date = parquet_path.stem.removeprefix("date=")
         if manifest_date and manifest_date != file_date:
             integrity_issues.append({
                 "date_file": parquet_path.name,
