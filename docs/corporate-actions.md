@@ -21,7 +21,7 @@ NSE portal: https://www.nseindia.com/companies-listing/corporate-filings-actions
 
 ## Adjustment policy
 
-Raw OHLCV remains immutable and unadjusted. `build_price_adjustment_factors` currently supports only split and bonus adjustments. For a bar before an ex-date, it multiplies OHLC by the inverse of the share-count ratio; events compound across time. Bars on or after the ex-date receive no factor for that event. Volume adjustment is the inverse of the price factor if a research feature explicitly needs current-share-equivalent volume.
+Raw OHLCV remains immutable and unadjusted. `build_price_adjustment_factors` currently supports only split and bonus adjustments. For a bar before an ex-date, it multiplies OHLC by the inverse of the share-count ratio; events compound across time. Bars on or after the ex-date receive no factor for that event. By default, only events on or before the latest supplied trading date are applied; callers can provide an explicit `as_of_date` to make historical research reproducible. Volume adjustment is the inverse of the price factor if a research feature explicitly needs current-share-equivalent volume.
 
 Dividends are recorded but are not subtracted from historical prices by this function. Dividend-adjusted prices and total-return series require an explicit methodology (including special dividends, taxes, and reinvestment assumptions). Rights issues, demergers, mergers and buybacks also need action-specific valuation logic; they are intentionally not auto-adjusted. Never treat a simple split/bonus-adjusted close as a total-return series.
 
