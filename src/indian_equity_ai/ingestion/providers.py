@@ -6,6 +6,13 @@ from datetime import date
 import polars as pl
 
 CANONICAL_COLUMNS = ["date", "symbol", "open", "high", "low", "close", "volume"]
+# Nullable row-level metadata. Adapters may omit unavailable values/columns for
+# legacy providers, while NSE and TejHQ emit the enriched form when possible.
+IDENTITY_COLUMNS = ["series", "isin", "exchange_instrument_id"]
+CANONICAL_COLUMNS_WITH_IDENTITY = [
+    "date", "symbol", "series", "isin", "exchange_instrument_id",
+    "open", "high", "low", "close", "volume",
+]
 
 
 class HistoricalDataProvider(ABC):

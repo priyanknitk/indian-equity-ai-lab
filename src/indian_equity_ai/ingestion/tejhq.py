@@ -12,6 +12,9 @@ BASE_URL = "https://huggingface.co/datasets/tejhq/indian-markets/resolve/main"
 OHLCV_SCHEMA = {
     "date": pl.Date,
     "symbol": pl.String,
+    "series": pl.String,
+    "isin": pl.String,
+    "exchange_instrument_id": pl.String,
     "open": pl.Float64,
     "high": pl.Float64,
     "low": pl.Float64,
@@ -57,9 +60,7 @@ class TejHQHistoricalProvider(HistoricalDataProvider):
                     & (pl.col("date") >= start)
                     & (pl.col("date") <= end)
                     & (pl.col("series") == "EQ")
-                ).select(
-                    "date", "symbol", "open", "high", "low", "close", "volume"
-                ).collect()
+                ).select(self._output_columns(lazy)).collect()
                 if not selected.is_empty():
                     frames.append(selected)
 
@@ -76,14 +77,15 @@ class TejHQHistoricalProvider(HistoricalDataProvider):
                 parquet_path = self._year_file(year, client)
                 if parquet_path is None:
                     continue
+                lazy = self._validated_scan(parquet_path)
                 selected = (
-                    self._validated_scan(parquet_path)
+                    lazy
                     .filter(
                         (pl.col("date") >= start)
                         & (pl.col("date") <= end)
                         & (pl.col("series") == "EQ")
                     )
-                    .select("date", "symbol", "open", "high", "low", "close", "volume")
+                    .select(self._output_columns(lazy))
                     .collect()
                 )
                 if not selected.is_empty():
@@ -104,6 +106,32 @@ class TejHQHistoricalProvider(HistoricalDataProvider):
         if missing:
             raise ValueError(f"TejHQ dataset missing columns: {sorted(missing)}")
         return lazy
+
+    @staticmethod
+    def _output_columns(lazy: pl.LazyFrame) -> list[pl.Expr]:
+        """Select canonical OHLCV and source identity metadata."""
+        schema_names = set(lazy.collect_schema().names())
+        isin = (
+            pl.col("isin")
+            .cast(pl.String)
+            .str.strip_chars()
+            .str.to_uppercase()
+            .replace("", None)
+            if "isin" in schema_names
+            else pl.lit(None, dtype=pl.String)
+        )
+        return [
+            pl.col("date"),
+            pl.col("symbol").str.strip_chars().str.to_uppercase(),
+            pl.col("series").str.strip_chars().str.to_uppercase(),
+            isin.alias("isin"),
+            pl.lit(None, dtype=pl.String).alias("exchange_instrument_id"),
+            pl.col("open"),
+            pl.col("high"),
+            pl.col("low"),
+            pl.col("close"),
+            pl.col("volume"),
+        ]
 
     def _year_file(self, year: int, client: httpx.Client) -> Path | None:
         """Download each annual rollup once and reuse it across requests."""

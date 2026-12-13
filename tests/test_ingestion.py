@@ -40,6 +40,7 @@ def test_ingestion_writes_parquet_and_manifest(tmp_path: Path) -> None:
     manifest = json.loads(paths[0].with_suffix(".manifest.json").read_text())
     assert manifest["provider"] == "fake"
     assert manifest["rows"] == 2
+    assert manifest["schema_version"] == 2
     assert len(manifest["sha256"]) == 64
 
 
@@ -49,6 +50,39 @@ def test_ingestion_upserts_without_duplicate_dates(tmp_path: Path) -> None:
     write_symbol_dataset(frame, tmp_path, "fake", "RELIANCE", "2025-01-02", "2025-01-04")
     target = tmp_path / "provider=fake" / "interval=1d" / "symbol=RELIANCE.parquet"
     assert pl.read_parquet(target).height == 2
+
+
+def test_upsert_enriches_legacy_schema_with_identity_columns(tmp_path: Path) -> None:
+    legacy = FakeProvider().fetch_daily(
+        "RELIANCE", date(2025, 1, 1), date(2025, 1, 5)
+    ).head(1)
+    write_symbol_dataset(
+        legacy, tmp_path, "fake", "RELIANCE", "2025-01-02", "2025-01-02"
+    )
+
+    enriched = pl.DataFrame({
+        "date": [date(2025, 1, 3)],
+        "symbol": ["RELIANCE"],
+        "series": ["EQ"],
+        "isin": ["INE002A01018"],
+        "exchange_instrument_id": ["2885"],
+        "open": [101.0],
+        "high": [106.0],
+        "low": [99.0],
+        "close": [104.0],
+        "volume": [1100],
+    })
+    target = write_symbol_dataset(
+        enriched, tmp_path, "fake", "RELIANCE", "2025-01-03", "2025-01-03"
+    )
+    stored = pl.read_parquet(target).sort("date")
+
+    assert stored.columns == [
+        "date", "symbol", "open", "high", "low", "close", "volume",
+        "series", "isin", "exchange_instrument_id",
+    ]
+    assert stored["isin"].to_list() == [None, "INE002A01018"]
+    assert stored["exchange_instrument_id"].to_list() == [None, "2885"]
 
 
 def test_upstox_requires_instrument_id() -> None:

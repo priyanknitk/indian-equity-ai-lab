@@ -15,7 +15,7 @@ def _load_provider(root: Path, provider: str) -> pl.DataFrame:
     if not files:
         raise FileNotFoundError(f"No Parquet datasets found for provider={provider} under {root}")
     frames = [pl.read_parquet(path) for path in files]
-    return pl.concat(frames, how="vertical_relaxed").unique(
+    return pl.concat(frames, how="diagonal_relaxed").unique(
         subset=["date", "symbol"], keep="last"
     ).sort(["symbol", "date"])
 
