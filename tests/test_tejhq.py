@@ -43,6 +43,9 @@ def _source_parquet():
             ],
             "symbol": ["RELIANCE", "INFY", "RELIANCE", "ABC"],
             "series": ["EQ", "EQ", "EQ", "BE"],
+            "isin": [
+                "INE002A01018", "INE009A01021", "INE002A01018", "INE000X01000",
+            ],
             "open": [100.0, 200.0, 101.0, 300.0],
             "high": [110.0, 210.0, 111.0, 310.0],
             "low": [90.0, 190.0, 91.0, 290.0],
@@ -65,6 +68,9 @@ def test_tejhq_downloads_year_once_and_filters_symbol(monkeypatch, tmp_path):
     provider.fetch_daily("INFY", date(2025, 1, 1), date(2025, 1, 31))
 
     assert result.select("symbol").to_series().to_list() == ["RELIANCE", "RELIANCE"]
+    assert set(result["series"].to_list()) == {"EQ"}
+    assert set(result["isin"].to_list()) == {"INE002A01018"}
+    assert result["exchange_instrument_id"].null_count() == result.height
     assert FakeClient.calls == 1
 
 
@@ -79,3 +85,21 @@ def test_tejhq_fetches_full_eq_universe_in_one_pass(monkeypatch, tmp_path):
     assert set(result["symbol"].unique().to_list()) == {"RELIANCE", "INFY"}
     assert result.height == 3
     assert FakeClient.calls == 1
+
+
+def test_tejhq_allows_missing_isin(monkeypatch, tmp_path):
+    FakeClient.calls = 0
+    buffer = BytesIO()
+    pl.read_parquet(
+        BytesIO(_source_parquet())
+    ).drop("isin").write_parquet(buffer)
+    FakeClient.parquet = buffer.getvalue()
+    monkeypatch.setattr(tejhq.httpx, "Client", FakeClient)
+
+    result = tejhq.TejHQHistoricalProvider(cache_dir=tmp_path).fetch_universe(
+        date(2025, 1, 1), date(2025, 1, 31)
+    )
+
+    assert result.height == 3
+    assert result["isin"].null_count() == result.height
+    assert set(result["series"].to_list()) == {"EQ"}

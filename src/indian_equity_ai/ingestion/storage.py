@@ -31,7 +31,7 @@ def write_symbol_dataset(
 
     if target.exists():
         existing = pl.read_parquet(target)
-        combined = pl.concat([existing, frame], how="vertical_relaxed")
+        combined = pl.concat([existing, frame], how="diagonal_relaxed")
         combined = combined.unique(subset=["date", "symbol"], keep="last").sort("date")
     else:
         combined = frame.sort("date")
@@ -43,7 +43,7 @@ def write_symbol_dataset(
 
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "provider": provider,
         "symbol": symbol.upper(),
         "interval": "1d",

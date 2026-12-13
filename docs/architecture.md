@@ -17,4 +17,11 @@ Market data provider -> ingestion adapter -> raw immutable files -> validation a
 
 ## Reference data and corporate actions
 
-Corporate-action events and security identity mappings are separate reference datasets with source provenance. Raw OHLCV is immutable. Split/bonus adjustment factors are a derived layer; dividends, rights issues, mergers and demergers require separately specified methodologies before they can affect returns.
+Corporate-action events and security identity mappings are separate reference
+datasets with source provenance. Raw OHLCV is immutable. Normalized market rows
+may retain row-level `series`, `isin`, and `exchange_instrument_id` metadata,
+but these observations are not permanent mapping intervals. A dedicated
+identity-observation model must remain separate from OHLCV and from explicit
+symbol-transition records. Split/bonus adjustment factors are a derived layer;
+dividends, rights issues, mergers and demergers require separately specified
+methodologies before they can affect returns.

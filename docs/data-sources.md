@@ -25,9 +25,38 @@ For daily verification and incremental updates, the project can download the off
 
 The direct downloader currently supports the CM-UDiFF schema from 2024-07-08 onward. Older dates should be backfilled from TejHQ. It imports NSE EQ series only and rejects malformed or invalid OHLCV rows.
 
+## Market-row identity fields
+
+Normalized daily market rows always contain the required OHLCV columns
+`date, symbol, open, high, low, close, volume`. Adapters retain these nullable
+identity fields when available:
+
+| Field | NSE CM-UDiFF | TejHQ | Older local files |
+|---|---|---|---|
+| `series` | EQ (`SctySrs`) | Source series, filtered to EQ | Absent |
+| `isin` | `ISIN`; blank values remain null | Source ISIN when present; blank/absent values remain null | Absent |
+| `exchange_instrument_id` | NSE `FinInstrmId` stored as text | Null; not exposed in TejHQ's annual schema | Absent |
+
+The direct NSE source is restricted to the CM-UDiFF format available from
+2024-07-08. The legacy NSE Bhavcopy archive did not contain ISIN on a sampled
+2011-01-03 file and did contain it on 2011-10-03; field presence must be checked
+rather than assumed for older histories.
+
+These are row-level source identity values, not permanent mapping intervals.
+Missing observations do not prove a symbol or ISIN transition, and the fields do
+not by themselves establish listing, delisting, or mapping validity dates.
+
+Existing Parquet datasets remain valid OHLCV inputs. Files written by the
+current version use manifest schema version 2 and may contain the three nullable
+identity columns. Re-ingesting a date adds available identity values through a
+schema-relaxed upsert; it does not rewrite unrelated dates or infer missing
+values. Reconciliation intentionally continues to compare OHLCV and coverage,
+not identity mappings.
+
 ### Other providers
 
-The older Upstox adapter remains available as an optional provider. It is not required for the TejHQ/NSE workflow.
+The older Upstox adapter remains available as an optional provider. It currently
+returns the base OHLCV schema and is not required for the TejHQ/NSE workflow.
 
 ## Usage
 

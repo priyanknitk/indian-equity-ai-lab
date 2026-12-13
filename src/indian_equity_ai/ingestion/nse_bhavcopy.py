@@ -8,6 +8,7 @@ import httpx
 import polars as pl
 
 from indian_equity_ai.data_quality.validation import validate_ohlcv
+from indian_equity_ai.ingestion.providers import CANONICAL_COLUMNS_WITH_IDENTITY
 
 NSE_URL = (
     "https://nsearchives.nseindia.com/content/cm/"
@@ -54,10 +55,34 @@ def fetch_nse_bhavcopy(trading_date: date, timeout: float = 45.0) -> pl.DataFram
     if missing:
         raise ValueError(f"Unrecognized NSE CM-UDiFF schema; missing {sorted(missing)}")
 
-    frame = source.select(list(mapping)).rename(mapping).with_columns(
+    optional_mapping = {
+        "ISIN": "isin",
+        "FinInstrmId": "exchange_instrument_id",
+    }
+    identity_columns = [
+        (
+            pl.col(source_column).cast(pl.String).str.strip_chars()
+            if source_column in source.columns
+            else pl.lit(None, dtype=pl.String)
+        ).alias(target_column)
+        for source_column, target_column in optional_mapping.items()
+    ]
+    normalized = (
+        source.select(list(mapping)).rename(mapping).hstack(source.select(identity_columns))
+    )
+
+    frame = normalized.with_columns(
         pl.col("date").str.strptime(pl.Date, "%Y-%m-%d", strict=True),
         pl.col("symbol").str.strip_chars().str.to_uppercase(),
         pl.col("series").str.strip_chars(),
+        pl.when(pl.col("isin").str.len_chars() > 0)
+        .then(pl.col("isin").str.to_uppercase())
+        .otherwise(pl.lit(None, dtype=pl.String))
+        .alias("isin"),
+        pl.when(pl.col("exchange_instrument_id").str.len_chars() > 0)
+        .then(pl.col("exchange_instrument_id"))
+        .otherwise(pl.lit(None, dtype=pl.String))
+        .alias("exchange_instrument_id"),
         *[
             pl.col(column).cast(pl.Float64, strict=False)
             for column in ("open", "high", "low", "close")
@@ -65,9 +90,9 @@ def fetch_nse_bhavcopy(trading_date: date, timeout: float = 45.0) -> pl.DataFram
         pl.col("volume").cast(pl.Int64, strict=False),
     ).filter(
         (pl.col("series") == "EQ") & (pl.col("date") == trading_date)
-    ).select(
-        "date", "symbol", "open", "high", "low", "close", "volume"
-    ).drop_nulls().unique(subset=["date", "symbol"]).sort("symbol")
+    ).select(CANONICAL_COLUMNS_WITH_IDENTITY).drop_nulls(
+        subset=["date", "symbol", "open", "high", "low", "close", "volume"]
+    ).unique(subset=["date", "symbol"]).sort("symbol")
 
     if frame.is_empty():
         raise ValueError(f"NSE Bhavcopy for {trading_date} contained no valid EQ rows")

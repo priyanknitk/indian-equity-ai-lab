@@ -16,6 +16,12 @@ The data workflow uses:
 
 Both write to local Parquet with JSON provenance manifests. The older Upstox adapter remains available but is not required. TejHQ and NSE Bhavcopy share the same underlying exchange publication, so reconciliation validates ingestion consistency rather than providing independent market-price confirmation.
 
+Normalized TejHQ and NSE rows retain source-provided `series` and `isin` when
+available; NSE rows also retain the exchange `FinInstrmId` as
+`exchange_instrument_id`. These are date-stamped row observations, not permanent
+symbol mappings. Older local Parquet files remain valid and can be enriched by
+re-ingestion.
+
 ## Quick start
 
 Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
@@ -65,6 +71,7 @@ tests/        Automated tests
 ## Important limitations
 
 - Raw OHLCV is unadjusted; corporate actions must be accounted for before long-horizon return calculations.
+- Identity fields are nullable when an upstream source or historical file does not expose them.
 - Full-universe historical ingestion is not a point-in-time universe. Delisted securities and historical symbol/ISIN changes need separate survivorship-bias treatment.
 - A starter-symbol ingestion is only a smoke-test sample, not a representative or point-in-time universe.
 - TejHQ and NSE Bhavcopy share the same underlying exchange source; comparing them tests ingestion consistency, not independent price discovery.
