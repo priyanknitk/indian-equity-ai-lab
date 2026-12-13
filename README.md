@@ -4,6 +4,9 @@ An open-source research platform for systematic trading, quantitative finance, a
 
 > **Research only.** This project is experimental software, not investment advice or a recommendation to buy or sell securities. Backtested results do not guarantee future performance.
 
+The project's governing vision, research principles, roadmap, decision process
+and delivery rules are defined in [docs/project-charter.md](docs/project-charter.md).
+
 ## Current experiment
 
 **EXP-001 — Momentum + Volume** investigates whether recent price momentum, combined with unusual trading volume, is associated with subsequent 5-session relative outperformance among NSE-listed equities.
@@ -60,11 +63,13 @@ See [docs/data-sources.md](docs/data-sources.md) for source details, usage, data
 See [docs/security-identity.md](docs/security-identity.md) for NSE identity
 observations, status snapshots, symbol transitions, and exact-date resolution.
 See [docs/nse-all-series-ingestion.md](docs/nse-all-series-ingestion.md) for
-historical official NSE CM ingestion across all published series. See
+historical official NSE CM ingestion across all published series.
 See [docs/point-in-time-universe.md](docs/point-in-time-universe.md) for
-after-close point-in-time membership, uncertainty, and series policy. See
+after-close point-in-time membership, uncertainty, and series policy.
+See
 [docs/nse-cm-quality-audit.md](docs/nse-cm-quality-audit.md) for the read-only
-coverage, warning, identity and provenance audit. See
+coverage, warning, identity and provenance audit.
+See
 [docs/series-aware-corporate-action-audit.md](docs/series-aware-corporate-action-audit.md)
 for ISIN/series-aware split and bonus price diagnostics and provider comparison.
 

@@ -1,5 +1,8 @@
 # Architecture
 
+The system's governing research principles, roadmap, and approval requirements
+are defined in [Project charter](project-charter.md).
+
 ## Initial flow
 
 Market data provider -> ingestion adapter -> raw immutable files -> validation and normalization -> Parquet datasets -> DuckDB/Polars analytics -> feature pipeline -> experiment/backtest engine.
