@@ -32,8 +32,8 @@ def test_imports_nse_equity_export_and_classifies_purpose(tmp_path):
         "bonus", "split", "dividend"
     ]
     assert result.actions[0].shares_per_old_share == Decimal("1.4")
-    assert result.actions[1].shares_per_old_share == Decimal("10")
-    assert result.actions[2].cash_amount == Decimal("4")
+    assert result.actions[1].shares_per_old_share == Decimal(10)
+    assert result.actions[2].cash_amount == Decimal(4)
     assert "BONUS 2:5" == result.actions[0].purpose
 
 
@@ -82,7 +82,7 @@ def test_canonical_output_can_be_read_by_existing_model(tmp_path):
     loaded = read_corporate_actions_csv(output)
 
     assert len(loaded) == 1
-    assert loaded[0].shares_per_old_share == Decimal("2")
+    assert loaded[0].shares_per_old_share == Decimal(2)
     assert loaded[0].retrieved_on == date.today()
 
 
