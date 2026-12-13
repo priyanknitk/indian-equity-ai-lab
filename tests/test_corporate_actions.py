@@ -35,7 +35,9 @@ def test_multiple_share_count_events_compound():
         action("bonus", date(2024, 6, 1), "2"),
         action("split", date(2024, 9, 1), "5"),
     ]
-    factors = build_price_adjustment_factors([date(2024, 1, 1), date(2024, 7, 1)], events)
+    factors = build_price_adjustment_factors(
+        [date(2024, 1, 1), date(2024, 7, 1), date(2024, 9, 2)], events
+    )
     assert factors[date(2024, 1, 1)] == Decimal("0.1")
     assert factors[date(2024, 7, 1)] == Decimal("0.2")
 
