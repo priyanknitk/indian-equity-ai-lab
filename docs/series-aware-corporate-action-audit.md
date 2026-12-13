@@ -74,9 +74,14 @@ event. The audit evaluates the two market-data legs separately:
 2. A predecessor row with the same ISIN and series is eligible as before.
 3. A predecessor row with a different ISIN is eligible only when the
    resolution for this specific event contains exactly one exchange instrument
-   ID, the exact ex-date Bhavcopy row confirms that ID, and the predecessor
-   Bhavcopy row has the same ID and series.
-4. A matching symbol, instrument name, nearby identity observation or
+   ID, the exact ex-date Bhavcopy row for the resolved symbol, ISIN and series
+   confirms that ID, and the predecessor Bhavcopy row has the same ID and
+   series. A row for another symbol on the ex-date cannot corroborate the ID.
+4. When the identity-selection paths overlap, rows identical across all selected
+   market columns are de-duplicated before date-level ambiguity checks. Distinct
+   rows remain distinct and continue to trigger ambiguity rather than being
+   chosen arbitrarily.
+5. A matching symbol, instrument name, nearby identity observation or
    cross-series row is not sufficient evidence. If the event-scoped instrument
    ID cannot be confirmed on both market rows, the different-ISIN predecessor
    is not accepted.

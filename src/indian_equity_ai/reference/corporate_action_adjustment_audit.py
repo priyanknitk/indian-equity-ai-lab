@@ -183,7 +183,9 @@ def _select_identity_bars(
         confirmed_instrument_id = ""
         if len(event_instrument_ids) == 1:
             proposed_id = event_instrument_ids[0]
-            ex_date_identity = exact.filter(pl.col("date") == ex_date)
+            ex_date_identity = exact.filter(
+                (pl.col("date") == ex_date) & (pl.col("symbol") == symbol)
+            )
             if not ex_date_identity.filter(
                 pl.col("exchange_instrument_id") == proposed_id
             ).is_empty():
@@ -199,8 +201,11 @@ def _select_identity_bars(
         if not exact.is_empty():
             if not conflicting.is_empty():
                 legacy = legacy.head(0)
-            selected = pl.concat(
-                [exact, instrument_predecessors, legacy], how="vertical_relaxed"
+            selected = (
+                pl.concat(
+                    [exact, instrument_predecessors, legacy], how="vertical_relaxed"
+                )
+                .unique(subset=BAR_COLUMNS, keep="first", maintain_order=True)
             )
             method = (
                 "isin_and_event_instrument_id_series"
