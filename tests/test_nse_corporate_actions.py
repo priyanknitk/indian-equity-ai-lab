@@ -83,3 +83,17 @@ def test_canonical_output_can_be_read_by_existing_model(tmp_path):
 
     assert len(loaded) == 1
     assert loaded[0].shares_per_old_share == Decimal("2")
+    assert loaded[0].retrieved_on == date.today()
+
+
+def test_event_id_is_stable_across_download_dates(tmp_path):
+    source = tmp_path / "nse.csv"
+    source.write_text(
+        "Symbol,Purpose,Ex-Date,Record Date\\n"
+        "ABC,BONUS 1:1,01-Jan-2025,01-Jan-2025\\n",
+        encoding="utf-8",
+    )
+    first = read_nse_corporate_actions_csv(source, retrieved_on=date(2025, 1, 2))
+    second = read_nse_corporate_actions_csv(source, retrieved_on=date(2025, 1, 3))
+    assert first.actions[0].event_id == second.actions[0].event_id
+    assert first.actions[0].retrieved_on != second.actions[0].retrieved_on
