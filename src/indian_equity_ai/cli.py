@@ -82,12 +82,12 @@ NSE_MII_MANIFEST_INPUT_OPTION = typer.Option(
     ..., "--manifest", help="CSV manifest with file_path,observation_date[,source_url]"
 )
 NSE_MII_BATCH_IDENTITY_OUTPUT_OPTION = typer.Option(
-    Path("data/reference/identity_observations.csv"),
+    Path("data/reference/nse_mii_identity_observations.csv"),
     "--identity-output",
     help="Combined canonical MII identity-observation CSV",
 )
 NSE_MII_BATCH_STATUS_OUTPUT_OPTION = typer.Option(
-    Path("data/reference/security_status_observations.csv"),
+    Path("data/reference/nse_mii_security_status_observations.csv"),
     "--status-output",
     help="Combined canonical MII security-status CSV",
 )
@@ -97,7 +97,7 @@ NSE_MII_BATCH_SUMMARY_OUTPUT_OPTION = typer.Option(
     help="Snapshot-by-snapshot ingestion summary JSON",
 )
 NSE_MII_COVERAGE_IDENTITIES_OPTION = typer.Option(
-    [Path("data/reference/identity_observations.csv")],
+    [Path("data/reference/nse_mii_identity_observations.csv")],
     "--identities",
     help="Canonical MII identity CSV; repeat to combine files",
 )
