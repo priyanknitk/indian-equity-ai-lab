@@ -284,6 +284,38 @@ def test_provider_comparison_reports_events_recovered_by_all_series_data(tmp_pat
     assert comparison["newly_ready_for_review"][0]
 
 
+def test_all_series_audit_reads_mixed_null_and_string_identity_schema(tmp_path):
+    null_day = tmp_path / "provider=nse_cm_all_series" / "interval=1d" / "year=2024"
+    null_day.mkdir(parents=True)
+    pl.DataFrame({
+        "date": [date(2024, 1, 1)],
+        "symbol": ["NEW"],
+        "series": ["SM"],
+        "isin": ["INE000A01000"],
+        "exchange_instrument_id": [None],
+        "open": [100.0],
+        "high": [101.0],
+        "low": [99.0],
+        "close": [100.0],
+        "volume": [1000],
+    }).with_columns(
+        pl.col("exchange_instrument_id").cast(pl.Null)
+    ).write_parquet(null_day / "date=2024-01-01.parquet")
+    _write_all_series_day(tmp_path, "2024-01-02", [
+        _all_series_row(
+            "2024-01-02", "NEW", "SM", "INE000A01000", 51.0, "12345"
+        ),
+    ])
+    event, resolution = _all_series_event_and_resolution()
+
+    rows, _ = build_corporate_action_adjustment_audit(
+        [event], [resolution], tmp_path, "nse_cm_all_series"
+    )
+
+    assert rows[0]["audit_status"] == "ready_for_review"
+    assert rows[0]["previous_close"] == 100.0
+
+
 def test_all_series_audit_accepts_different_predecessor_isin_with_event_scoped_instrument_id(tmp_path):
     _write_all_series_day(tmp_path, "2024-01-01", [
         _all_series_row(

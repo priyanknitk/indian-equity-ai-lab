@@ -112,10 +112,24 @@ def _load_all_series_candidate_bars(
     predicate = predicates[0]
     for item in predicates[1:]:
         predicate = predicate | item
+    scan_schema = {
+        "date": pl.Date,
+        "symbol": pl.String,
+        "series": pl.String,
+        "isin": pl.String,
+        "exchange_instrument_id": pl.String,
+        "open": pl.Float64,
+        "high": pl.Float64,
+        "low": pl.Float64,
+        "close": pl.Float64,
+        "volume": pl.Int64,
+    }
     return (
         pl.scan_parquet(
             str(provider_dir / "year=*" / "date=*.parquet"),
             hive_partitioning=False,
+            schema=scan_schema,
+            extra_columns="ignore",
         )
         .select(BAR_COLUMNS)
         .filter(predicate)
