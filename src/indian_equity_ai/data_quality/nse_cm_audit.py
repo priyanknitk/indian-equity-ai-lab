@@ -40,7 +40,9 @@ def run_nse_cm_quality_audit(
     provider_dir = data_dir / f"provider={PROVIDER}" / "interval=1d"
     parquet_files = sorted(provider_dir.glob("year=*/date=*.parquet"))
     if not parquet_files:
-        raise NseCmQualityAuditError(f"No NSE CM all-series Parquet files found under {provider_dir}")
+        raise NseCmQualityAuditError(
+            f"No NSE CM all-series Parquet files found under {provider_dir}"
+        )
 
     frames: list[pl.DataFrame] = []
     manifest_rows: list[dict[str, object]] = []
@@ -151,7 +153,9 @@ def run_nse_cm_quality_audit(
         frames.append(frame)
 
     if not frames:
-        raise NseCmQualityAuditError("No readable Parquet files with the required schema were found")
+        raise NseCmQualityAuditError(
+            "No readable Parquet files with the required schema were found"
+        )
 
     market = pl.concat(frames, how="diagonal_relaxed")
     total_rows = market.height
@@ -228,7 +232,10 @@ def run_nse_cm_quality_audit(
         str(row["source_generation"]): int(row["len"])
         for row in market.group_by("source_generation").len().to_dicts()
     }
-    dates = market.select(\n        pl.col("date").min().alias("first"), pl.col("date").max().alias("last")\n    ).row(0)
+    dates = market.select(
+        pl.col("date").min().alias("first"),
+        pl.col("date").max().alias("last"),
+    ).row(0)
     manifest_frame = pl.DataFrame(manifest_rows) if manifest_rows else pl.DataFrame()
     manifest_warning_total = (
         int(manifest_frame["warning_rows_manifest"].sum())
@@ -257,7 +264,9 @@ def run_nse_cm_quality_audit(
         "validation_status_counts": status_counts,
         "source_generation_row_counts": source_counts,
         "rows_with_warnings": warning_rows.height,
-        "warning_occurrences": int(warning_detail["occurrences"].sum()) if warning_detail.height else 0,
+        "warning_occurrences": (
+            int(warning_detail["occurrences"].sum()) if warning_detail.height else 0
+        ),
         "manifest_warning_rows_total": manifest_warning_total,
         "manifest_conflict_rows_total": manifest_conflict_total,
         "exact_date_symbol_series_isin_conflicts": exact_date_conflicts.height,
