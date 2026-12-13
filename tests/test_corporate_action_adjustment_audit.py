@@ -250,6 +250,8 @@ def test_all_series_audit_rejects_missing_action_isin_with_multiple_market_isins
     )
 
     assert rows[0]["audit_status"] == "ambiguous_market_identity"
+    assert rows[0]["ex_date_isin"] == "INE000B01000"
+    assert rows[0]["ex_date_close"] == 51.0
 
 
 def test_provider_comparison_reports_events_recovered_by_all_series_data(tmp_path):
