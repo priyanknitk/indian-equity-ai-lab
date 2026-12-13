@@ -67,3 +67,19 @@ def test_csv_import_requires_provenance_and_parses_dates(tmp_path):
     assert events[0].ex_date == date(2024, 9, 26)
     assert events[0].shares_per_old_share == Decimal(2)
     assert events[0].event_id
+
+
+def test_future_actions_are_not_applied_before_the_as_of_date():
+    event = action("bonus", date(2025, 1, 1), "2")
+    factors = build_price_adjustment_factors(
+        [date(2024, 12, 30), date(2024, 12, 31)], [event]
+    )
+    assert all(factor == Decimal(1) for factor in factors.values())
+
+
+def test_adjustment_as_of_date_can_be_explicitly_selected():
+    event = action("bonus", date(2024, 9, 26), "2")
+    factors = build_price_adjustment_factors(
+        [date(2024, 9, 20)], [event], as_of_date=date(2024, 9, 26)
+    )
+    assert factors[date(2024, 9, 20)] == Decimal("0.5")
