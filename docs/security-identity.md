@@ -28,7 +28,7 @@ Normalize an official NSE CM MII Security File downloaded from
 uv run ieal import-nse-security-master \
   --input NSE_CM_security_11122026.csv.gz \
   --date 2026-12-11 \
-  --identity-output data/reference/identity_observations.csv \
+  --identity-output data/reference/nse_mii_identity_observations.csv \
   --status-output data/reference/security_status_observations.csv
 ```
 
@@ -169,7 +169,7 @@ Import the complete manifest:
 ```bash
 uv run ieal import-nse-mii-snapshots \
   --manifest data/reference/nse_mii_manifest.csv \
-  --identity-output data/reference/identity_observations.csv \
+  --identity-output data/reference/nse_mii_identity_observations.csv \
   --status-output data/reference/security_status_observations.csv \
   --summary data/reference/nse_mii_import_summary.json
 ```
@@ -178,6 +178,22 @@ The command writes combined identity and status observations plus a
 snapshot-by-snapshot import summary. It validates every file and explicit date
 before writing outputs. The import summary records snapshot dates, row counts,
 skipped rows, duplicate rows and warnings.
+
+The batch outputs use dedicated `nse_mii_*` filenames so they do not overwrite
+an existing single-snapshot identity file. They are regenerated from the
+manifest on each run, not appended to prior batch output. Include every snapshot
+needed for the intended historical coverage in the manifest.
+
+Use the combined MII identity file as the resolver's dated identity input:
+
+```bash
+uv run ieal resolve-corporate-action-identities \
+  --actions data/reference/corporate_actions.csv \
+  --identities data/reference/nse_mii_identity_observations.csv \
+  --market-identities data/reference/market_identity_observations.csv \
+  --transitions data/reference/symbol_transitions.csv \
+  --output-dir data/corporate_action_identity_audit
+```
 
 ## Audit MII coverage for corporate actions
 
