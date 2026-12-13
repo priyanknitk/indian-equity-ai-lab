@@ -388,7 +388,8 @@ def write_corporate_action_adjustment_audit(
         "event_id", "symbol", "resolved_symbol", "series", "isin", "action_type",
         "ex_date", "shares_per_old_share", "expected_post_pre_price_ratio",
         "resolution_status", "market_identity_match", "previous_bar_date",
-        "previous_bar_symbol", "previous_bar_series", "previous_bar_isin", "previous_close",
+        "previous_bar_symbol", "previous_bar_series", "previous_bar_isin",
+        "previous_bar_identity_match", "previous_close",
         "ex_date_symbol", "ex_date_series", "ex_date_isin", "ex_date_open",
         "ex_date_high", "ex_date_low", "ex_date_close", "ex_date_volume",
         "calendar_days_from_previous_bar", "observed_open_previous_close_ratio",
@@ -468,6 +469,7 @@ def run_corporate_action_adjustment_comparison(
             "candidate_identity_match": candidate.get("market_identity_match", ""),
             "baseline_previous_bar_date": baseline.get("previous_bar_date", ""),
             "candidate_previous_bar_date": candidate.get("previous_bar_date", ""),
+            "candidate_previous_bar_identity_match": candidate.get("previous_bar_identity_match", ""),
             "baseline_close_ratio_deviation_pct": baseline.get("close_ratio_deviation_pct"),
             "candidate_close_ratio_deviation_pct": candidate.get("close_ratio_deviation_pct"),
             "newly_ready_for_review": (
@@ -481,6 +483,7 @@ def run_corporate_action_adjustment_comparison(
         "baseline_provider", "baseline_status", "candidate_provider",
         "candidate_status", "candidate_identity_match",
         "baseline_previous_bar_date", "candidate_previous_bar_date",
+        "candidate_previous_bar_identity_match",
         "baseline_close_ratio_deviation_pct", "candidate_close_ratio_deviation_pct",
         "newly_ready_for_review",
     ]
