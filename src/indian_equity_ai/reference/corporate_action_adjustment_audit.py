@@ -264,7 +264,7 @@ def build_corporate_action_adjustment_audit(
             "ex_date_isin": "", "ex_date_open": None, "ex_date_high": None,
             "ex_date_low": None, "ex_date_close": None, "ex_date_volume": None,
             "calendar_days_from_previous_bar": None,
-            "nse_sessions_since_previous_bar": None,
+            "observed_nse_sessions_since_previous_bar": None,
             "previous_bar_freshness_status": "unavailable",
             "observed_open_previous_close_ratio": None,
             "observed_close_previous_close_ratio": None,
@@ -375,9 +375,9 @@ def build_corporate_action_adjustment_audit(
                 bisect_right(nse_session_dates, action.ex_date)
                 - bisect_right(nse_session_dates, previous_record["date"])
             )
-            row["nse_sessions_since_previous_bar"] = session_gap
+            row["observed_nse_sessions_since_previous_bar"] = session_gap
             row["previous_bar_freshness_status"] = (
-                "stale" if session_gap > MAX_PREVIOUS_SESSION_GAP else "current"
+                "stale" if session_gap > MAX_PREVIOUS_SESSION_GAP else "within_observed_limit"
             )
         if ex_record is None:
             row["audit_status"] = "missing_ex_date_bar"
@@ -415,8 +415,8 @@ def build_corporate_action_adjustment_audit(
             row["previous_bar_identity_match"] = "provider_symbol_dataset"
         if (
             provider == ALL_SERIES_PROVIDER
-            and row["nse_sessions_since_previous_bar"] is not None
-            and int(row["nse_sessions_since_previous_bar"]) > MAX_PREVIOUS_SESSION_GAP
+            and row["observed_nse_sessions_since_previous_bar"] is not None
+            and int(row["observed_nse_sessions_since_previous_bar"]) > MAX_PREVIOUS_SESSION_GAP
         ):
             row["audit_status"] = "stale_previous_bar"
             row["interpretation"] = (
@@ -454,6 +454,8 @@ def build_corporate_action_adjustment_audit(
             "raw_ohlcv_modified": False, "corporate_action_records_modified": False,
             "automatic_ratio_correction": False, "price_continuity_is_proof_of_correctness": False,
             "previous_bar_selection": "latest eligible predecessor strictly before ex-date",
+            "predecessor_freshness": "stale when more than one locally observed published NSE CM session occurs after the predecessor through the ex-date; one or fewer observed sessions is not proof of complete calendar coverage",
+            "session_calendar_source": "dates represented by local nse_cm_all_series date partitions",
             "different_predecessor_isin": "accepted only when the exact ex-date Bhavcopy row confirms the single exchange instrument ID retained by that event exact-date resolution; ID and series must match on the predecessor row",
             "ex_date_reporting": "exact ex-date evidence is populated independently before predecessor availability is evaluated",
             "expected_price_scale": "1 / shares_per_old_share",
@@ -479,7 +481,7 @@ def write_corporate_action_adjustment_audit(
         "previous_bar_identity_match", "previous_close",
         "ex_date_symbol", "ex_date_series", "ex_date_isin", "ex_date_open",
         "ex_date_high", "ex_date_low", "ex_date_close", "ex_date_volume",
-        "calendar_days_from_previous_bar", "nse_sessions_since_previous_bar",
+        "calendar_days_from_previous_bar", "observed_nse_sessions_since_previous_bar",
         "previous_bar_freshness_status", "observed_open_previous_close_ratio",
         "observed_close_previous_close_ratio", "open_ratio_deviation_pct",
         "close_ratio_deviation_pct", "audit_status", "interpretation",
@@ -558,7 +560,7 @@ def run_corporate_action_adjustment_comparison(
             "baseline_previous_bar_date": baseline.get("previous_bar_date", ""),
             "candidate_previous_bar_date": candidate.get("previous_bar_date", ""),
             "candidate_previous_bar_identity_match": candidate.get("previous_bar_identity_match", ""),
-            "candidate_nse_sessions_since_previous_bar": candidate.get("nse_sessions_since_previous_bar"),
+            "candidate_observed_nse_sessions_since_previous_bar": candidate.get("observed_nse_sessions_since_previous_bar"),
             "candidate_previous_bar_freshness_status": candidate.get("previous_bar_freshness_status", "unavailable"),
             "baseline_close_ratio_deviation_pct": baseline.get("close_ratio_deviation_pct"),
             "candidate_close_ratio_deviation_pct": candidate.get("close_ratio_deviation_pct"),
@@ -574,7 +576,7 @@ def run_corporate_action_adjustment_comparison(
         "candidate_status", "candidate_identity_match",
         "baseline_previous_bar_date", "candidate_previous_bar_date",
         "candidate_previous_bar_identity_match",
-        "candidate_nse_sessions_since_previous_bar",
+        "candidate_observed_nse_sessions_since_previous_bar",
         "candidate_previous_bar_freshness_status",
         "baseline_close_ratio_deviation_pct", "candidate_close_ratio_deviation_pct",
         "newly_ready_for_review",
