@@ -38,6 +38,14 @@ Import a published NSE Bhavcopy for a specific trading date:
 uv run ieal ingest-nse-bhavcopy --date 2026-12-11
 ```
 
+Compare overlapping source dates, find missing bars and OHLCV differences, and check data freshness:
+
+```bash
+uv run ieal reconcile
+```
+
+The report is written to `data/reconciliation/summary.json` and `issues.parquet`. Use `--start` and `--end` to narrow the comparison window.
+
 Data is stored under `data/raw/provider=<provider>/interval=1d/`. The `data/` directory is intentionally excluded from version control.
 
 See [docs/data-sources.md](docs/data-sources.md) for source details, usage, data semantics, reconciliation, and licensing.
