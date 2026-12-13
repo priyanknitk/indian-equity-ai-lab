@@ -68,3 +68,42 @@ Provider rows written before the identity-field milestone have no `series` or
 
 Current securities lists are enrichment sources only. They are useful for names
 and current ISINs, but are not historical as-of snapshots.
+
+
+## Corporate-action identity resolution
+
+Corporate actions are resolved against date-stamped identity observations, not
+against the presence of an OHLCV bar. This is important for securities that
+have an identity on an ex-date but did not trade that day.
+
+Build market-derived identity observations and import the relevant NSE MII
+snapshots and symbol transitions first. Then run:
+
+```bash
+uv run ieal resolve-corporate-action-identities \
+  --actions data/reference/corporate_actions.csv \
+  --identities data/reference/identity_observations.csv \
+  --market-identities data/reference/market_identity_observations.csv \
+  --transitions data/reference/symbol_transitions.csv \
+  --output-dir data/corporate_action_identity_audit
+```
+
+The command writes:
+
+- `resolutions.csv`: one row per action, including status, reason, resolved
+  symbol, ISIN, evidence sources, source URLs, and exchange instrument IDs.
+- `summary.json`: totals and coverage grouped by resolution status, series,
+  ex-date, and evidence source.
+
+Resolution statuses distinguish exact market observations, exact identity
+observations, explicit symbol transitions, missing series, missing exact-date
+evidence, ISIN mismatches, and conflicts. Non-EQ actions without an exact
+identity observation are reported separately as outside the stored EQ market
+history; this does not assert that the security was invalid or unlisted.
+
+The resolver requires an action series. It uses NSE CM identity observations
+for exact exchange/segment/symbol/series/date matching, and applies only
+explicit symbol transitions published by NSE. An action ISIN, when present,
+must agree with the exact-date observation. It never uses a nearest-date
+observation, forward/backward fill, an inferred validity interval, or an
+OHLCV row as a prerequisite.
