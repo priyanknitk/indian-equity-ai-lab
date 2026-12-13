@@ -415,6 +415,6 @@ def run_corporate_action_adjustment_comparison(
         },
     }
     (output_dir / "comparison_summary.json").write_text(
-        json.dumps(summary, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+        json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     return summary
