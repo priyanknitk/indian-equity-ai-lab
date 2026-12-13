@@ -2,8 +2,6 @@ from datetime import date
 from io import BytesIO
 import zipfile
 
-import polars as pl
-
 from indian_equity_ai.ingestion import nse_bhavcopy
 
 
