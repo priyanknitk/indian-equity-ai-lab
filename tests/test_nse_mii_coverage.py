@@ -10,7 +10,6 @@ from indian_equity_ai.ingestion.nse_mii_coverage import (
     write_nse_mii_coverage_csv,
     write_nse_mii_coverage_summary,
 )
-
 from indian_equity_ai.reference.corporate_actions import CorporateAction
 from indian_equity_ai.reference.security_identity import (
     IdentityObservation,
