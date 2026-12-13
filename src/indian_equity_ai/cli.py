@@ -230,7 +230,7 @@ CORPORATE_ACTION_ADJUSTMENT_RESOLUTIONS_OPTION = typer.Option(
 CORPORATE_ACTION_ADJUSTMENT_DATA_OPTION = typer.Option(
     Path("data/raw"),
     "--data-dir",
-    help="Root directory containing provider=*/interval=1d/symbol=*.parquet",
+    help="Root directory containing provider market datasets (symbol or date partitions)",
 )
 CORPORATE_ACTION_ADJUSTMENT_PROVIDER_OPTION = typer.Option(
     "tejhq", "--provider", help="Stored provider directory name (default: tejhq)"
