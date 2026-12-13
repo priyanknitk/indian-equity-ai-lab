@@ -195,3 +195,35 @@ def test_current_mii_snapshot_does_not_cover_historical_action_date():
     assert rows[0]["coverage_status"] == "no_mii_snapshot_on_ex_date"
     assert summary["exact_symbol_series_matches"] == 0
     assert summary["corporate_action_ex_date_coverage_ratio"] == 0.0
+
+
+def test_mii_import_and_coverage_summaries_are_written_as_json_and_csv(tmp_path):
+    _mii_file(tmp_path / "mii.csv")
+    manifest = tmp_path / "manifest.csv"
+    manifest.write_text(
+        "file_path,observation_date\\nmii.csv,2024-02-05\\n",
+        encoding="utf-8",
+    )
+    imported = import_nse_mii_snapshot_manifest(manifest)
+    import_summary_path = tmp_path / "import" / "summary.json"
+    write_mii_snapshot_manifest_summary(
+        imported.snapshot_summaries,
+        imported.skipped_rows,
+        imported.duplicate_rows,
+        imported.warnings,
+        import_summary_path,
+    )
+    actions = [_action(date(2024, 2, 5))]
+    rows, summary = build_nse_mii_corporate_action_coverage(
+        actions, imported.identity_observations
+    )
+    coverage_csv = tmp_path / "coverage" / "actions.csv"
+    coverage_json = tmp_path / "coverage" / "summary.json"
+    write_nse_mii_coverage_csv(rows, coverage_csv)
+    write_nse_mii_coverage_summary(summary, coverage_json)
+
+    assert '"snapshot_count": 1' in import_summary_path.read_text(encoding="utf-8")
+    assert "exact_symbol_series_match" in coverage_csv.read_text(encoding="utf-8")
+    assert '"exact_symbol_series_matches": 1' in coverage_json.read_text(
+        encoding="utf-8"
+    )
