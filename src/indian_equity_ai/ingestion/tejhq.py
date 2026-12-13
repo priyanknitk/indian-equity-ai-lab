@@ -9,6 +9,18 @@ import polars as pl
 from indian_equity_ai.ingestion.providers import HistoricalDataProvider
 
 BASE_URL = "https://huggingface.co/datasets/tejhq/indian-markets/resolve/main"
+OHLCV_SCHEMA = {
+    "date": pl.Date,
+    "symbol": pl.String,
+    "open": pl.Float64,
+    "high": pl.Float64,
+    "low": pl.Float64,
+    "close": pl.Float64,
+    "volume": pl.Int64,
+}
+REQUIRED_SOURCE_COLUMNS = {
+    "date", "symbol", "series", "open", "high", "low", "close", "volume"
+}
 
 
 class TejHQHistoricalProvider(HistoricalDataProvider):
@@ -39,13 +51,7 @@ class TejHQHistoricalProvider(HistoricalDataProvider):
                 parquet_path = self._year_file(year, client)
                 if parquet_path is None:
                     continue
-                lazy = pl.scan_parquet(parquet_path)
-                required = {
-                    "date", "symbol", "series", "open", "high", "low", "close", "volume"
-                }
-                missing = required - set(lazy.collect_schema().names())
-                if missing:
-                    raise ValueError(f"TejHQ dataset missing columns: {sorted(missing)}")
+                lazy = self._validated_scan(parquet_path)
                 selected = lazy.filter(
                     (pl.col("symbol") == symbol.upper())
                     & (pl.col("date") >= start)
@@ -57,18 +63,50 @@ class TejHQHistoricalProvider(HistoricalDataProvider):
                 if not selected.is_empty():
                     frames.append(selected)
 
+        return pl.concat(frames).sort("date") if frames else pl.DataFrame(schema=OHLCV_SCHEMA)
+
+    def fetch_universe(self, start: date, end: date) -> pl.DataFrame:
+        """Fetch all NSE EQ symbols in the requested date range in one pass."""
+        if start > end:
+            raise ValueError("start must be on or before end")
+
+        frames: list[pl.DataFrame] = []
+        with httpx.Client(timeout=self.timeout, follow_redirects=True) as client:
+            for year in range(start.year, end.year + 1):
+                parquet_path = self._year_file(year, client)
+                if parquet_path is None:
+                    continue
+                selected = (
+                    self._validated_scan(parquet_path)
+                    .filter(
+                        (pl.col("date") >= start)
+                        & (pl.col("date") <= end)
+                        & (pl.col("series") == "EQ")
+                    )
+                    .select("date", "symbol", "open", "high", "low", "close", "volume")
+                    .collect()
+                )
+                if not selected.is_empty():
+                    frames.append(selected)
+
         if not frames:
-            return pl.DataFrame(
-                schema={
-                    "date": pl.Date, "symbol": pl.String, "open": pl.Float64,
-                    "high": pl.Float64, "low": pl.Float64, "close": pl.Float64,
-                    "volume": pl.Int64,
-                }
-            )
-        return pl.concat(frames).sort("date")
+            return pl.DataFrame(schema=OHLCV_SCHEMA)
+        return (
+            pl.concat(frames, how="vertical_relaxed")
+            .unique(subset=["date", "symbol"], keep="last")
+            .sort(["symbol", "date"])
+        )
+
+    @staticmethod
+    def _validated_scan(path: Path) -> pl.LazyFrame:
+        lazy = pl.scan_parquet(path)
+        missing = REQUIRED_SOURCE_COLUMNS - set(lazy.collect_schema().names())
+        if missing:
+            raise ValueError(f"TejHQ dataset missing columns: {sorted(missing)}")
+        return lazy
 
     def _year_file(self, year: int, client: httpx.Client) -> Path | None:
-        """Download each annual rollup once and reuse it across symbol requests."""
+        """Download each annual rollup once and reuse it across requests."""
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         path = self.cache_dir / f"nse_{year}.parquet"
         if path.exists():

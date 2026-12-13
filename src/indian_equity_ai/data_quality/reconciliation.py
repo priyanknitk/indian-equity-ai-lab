@@ -31,7 +31,7 @@ def reconcile_providers(
     start: date | None = None,
     end: date | None = None,
 ) -> tuple[dict, pl.DataFrame]:
-    """Compare overlapping date/symbol rows and report coverage and freshness."""
+    """Compare shared-symbol OHLCV and report universe coverage separately."""
     if left_provider == right_provider:
         raise ValueError("Choose two different providers")
     if absolute_tolerance < 0 or relative_tolerance < 0 or max_lag_days < 0:
@@ -45,20 +45,37 @@ def reconcile_providers(
     right_latest = right_all["date"].max()
     reference_latest = max(left_latest, right_latest)
 
-    # Compare only overlapping source coverage by default. This avoids treating
-    # the full TejHQ historical archive as absent from a one-day NSE import.
+    # The default window is the intersection of available date coverage.
     compare_start = start or max(left_all["date"].min(), right_all["date"].min())
     compare_end = end or min(left_latest, right_latest)
     if compare_start > compare_end:
         raise ValueError("Providers have no overlapping date coverage")
 
-    left = left_all.filter(
+    left_window = left_all.filter(
         (pl.col("date") >= compare_start) & (pl.col("date") <= compare_end)
-    ).select("date", "symbol", *OHLCV_COLUMNS)
-    right = right_all.filter(
+    )
+    right_window = right_all.filter(
         (pl.col("date") >= compare_start) & (pl.col("date") <= compare_end)
-    ).select(
-        "date", "symbol", *[pl.col(column).alias(f"{column}_right") for column in OHLCV_COLUMNS]
+    )
+    left_symbols = set(left_window["symbol"].unique().to_list())
+    right_symbols = set(right_window["symbol"].unique().to_list())
+    common_symbols = sorted(left_symbols & right_symbols)
+    left_only_symbols = left_symbols - right_symbols
+    right_only_symbols = right_symbols - left_symbols
+    if not common_symbols:
+        raise ValueError(
+            "No shared symbols in the comparison window; coverage is available only "
+            "when at least one symbol exists in both providers"
+        )
+
+    # Coverage differences are summarized separately. Missing bars are meaningful
+    # only for symbols represented by both sources in the selected window.
+    left = left_window.filter(pl.col("symbol").is_in(common_symbols)).select(
+        "date", "symbol", *OHLCV_COLUMNS
+    )
+    right = right_window.filter(pl.col("symbol").is_in(common_symbols)).select(
+        "date", "symbol",
+        *[pl.col(column).alias(f"{column}_right") for column in OHLCV_COLUMNS],
     )
 
     joined = left.join(right, on=["date", "symbol"], how="full", coalesce=True)
@@ -103,14 +120,31 @@ def reconcile_providers(
         for status in ("missing_left", "missing_right", "value_mismatch")
     }
     summary = {
-        "schema_version": 1,
+        "schema_version": 2,
         "left_provider": left_provider,
         "right_provider": right_provider,
         "comparison_window": {"start": str(compare_start), "end": str(compare_end)},
+        "comparison_scope": "shared_symbols_only",
+        "compared_symbols": len(common_symbols),
         "compared_rows": joined.height,
         "matching_rows": joined.filter(pl.col("status") == "match").height,
         "issue_rows": issues.height,
         "issue_counts": counts,
+        "coverage": {
+            "left_symbols": len(left_symbols),
+            "right_symbols": len(right_symbols),
+            "common_symbols": len(common_symbols),
+            "left_only_symbols": len(left_only_symbols),
+            "right_only_symbols": len(right_only_symbols),
+            "left_rows_in_window": left_window.height,
+            "right_rows_in_window": right_window.height,
+            "left_only_symbol_rows": left_window.filter(
+                pl.col("symbol").is_in(sorted(left_only_symbols))
+            ).height,
+            "right_only_symbol_rows": right_window.filter(
+                pl.col("symbol").is_in(sorted(right_only_symbols))
+            ).height,
+        },
         "reference_latest_date": str(reference_latest),
         "max_lag_days": max_lag_days,
         "freshness": {
@@ -119,9 +153,12 @@ def reconcile_providers(
         },
         "generated_for_date": today.isoformat(),
         "interpretation": (
-            "Missing rows are coverage differences, not automatically bad prices. "
-            "Comparison defaults to overlapping date coverage. TejHQ and NSE Bhavcopy "
-            "share the same underlying exchange publication."
+            "OHLCV issues are evaluated only for symbols represented by both providers "
+            "within the comparison window. Symbols and rows exclusive to one provider "
+            "are reported separately as universe coverage differences. Missing bars "
+            "within shared symbols may still indicate a source gap, suspension, or "
+            "series change. TejHQ and NSE Bhavcopy share the same underlying exchange "
+            "publication."
         ),
     }
 
