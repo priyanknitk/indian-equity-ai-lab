@@ -96,3 +96,71 @@ def test_interest_is_not_silently_price_adjusted():
     assert build_price_adjustment_factors(
         [date(2024, 1, 1)], [event]
     )[date(2024, 1, 1)] == 1
+
+
+def test_same_date_split_and_bonus_events_compound_exactly():
+    ex_date = date(2024, 9, 26)
+    events = [
+        action("split", ex_date, "5"),
+        action("bonus", ex_date, "2"),
+    ]
+    factors = build_price_adjustment_factors(
+        [date(2024, 9, 25), ex_date, date(2024, 9, 27)], events
+    )
+    assert factors[date(2024, 9, 25)] == Decimal("0.1")
+    assert factors[ex_date] == Decimal(1)
+    assert factors[date(2024, 9, 27)] == Decimal(1)
+
+
+def test_as_of_date_is_inclusive_of_an_action_on_that_date():
+    event = action("bonus", date(2024, 9, 26), "2")
+    factors = build_price_adjustment_factors(
+        [date(2024, 9, 25)], [event], as_of_date=date(2024, 9, 26)
+    )
+    assert factors[date(2024, 9, 25)] == Decimal("0.5")
+
+
+def test_as_of_date_before_ex_date_excludes_action():
+    event = action("bonus", date(2024, 9, 26), "2")
+    factors = build_price_adjustment_factors(
+        [date(2024, 9, 20)], [event], as_of_date=date(2024, 9, 25)
+    )
+    assert factors[date(2024, 9, 20)] == Decimal(1)
+
+
+def test_factor_results_are_independent_of_event_and_date_order():
+    events = [
+        action("bonus", date(2024, 6, 1), "2"),
+        action("split", date(2024, 9, 1), "5"),
+    ]
+    dates = [date(2024, 9, 2), date(2024, 1, 1), date(2024, 7, 1)]
+    expected = {
+        date(2024, 1, 1): Decimal("0.1"),
+        date(2024, 7, 1): Decimal("0.2"),
+        date(2024, 9, 2): Decimal(1),
+    }
+    assert build_price_adjustment_factors(dates, events) == expected
+    assert build_price_adjustment_factors(dates, list(reversed(events))) == expected
+
+
+def test_duplicate_trading_dates_produce_one_factor_entry():
+    trading_date = date(2024, 1, 1)
+    factors = build_price_adjustment_factors([trading_date, trading_date], [])
+    assert factors == {trading_date: Decimal(1)}
+
+
+def test_empty_trading_dates_return_no_factors():
+    assert build_price_adjustment_factors([], [action("bonus", date(2024, 1, 1), "2")]) == {}
+
+
+@pytest.mark.parametrize("action_type", ["dividend", "interest", "rights", "buyback", "other"])
+def test_non_share_count_actions_never_change_price_factors(action_type):
+    event = CorporateAction(
+        symbol="RELIANCE",
+        action_type=action_type,
+        ex_date=date(2024, 9, 1),
+        source="NSE export",
+        cash_amount=Decimal("10"),
+    )
+    factors = build_price_adjustment_factors([date(2024, 1, 1)], [event])
+    assert factors[date(2024, 1, 1)] == Decimal(1)
