@@ -8,6 +8,7 @@ from pathlib import Path
 import typer
 from rich import print
 
+from indian_equity_ai.data_quality.reconciliation import reconcile_providers
 from indian_equity_ai.ingestion.nse_bhavcopy import fetch_nse_bhavcopy
 from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
@@ -77,8 +78,6 @@ def ingest_nse(
     """Download official NSE Bhavcopy for one date and persist all valid EQ symbols."""
     day = date.fromisoformat(trading_date)
     frame = fetch_nse_bhavcopy(day)
-    target_dir = data_dir / "provider=nse_bhavcopy" / "interval=1d"
-    target_dir.mkdir(parents=True, exist_ok=True)
     count = 0
     for symbol, group in frame.partition_by("symbol", as_dict=True).items():
         symbol_name = symbol[0] if isinstance(symbol, tuple) else symbol
@@ -88,6 +87,39 @@ def ingest_nse(
         )
         count += 1
     print(f"[bold green]Imported:[/bold green] {count} NSE EQ symbols for {day}")
+
+
+@app.command("reconcile")
+def reconcile(
+    data_dir: Path = DATA_DIR_OPTION,
+    left_provider: str = typer.Option("tejhq", help="First provider directory name"),
+    right_provider: str = typer.Option("nse_bhavcopy", help="Second provider directory name"),
+    output_dir: Path = typer.Option(
+        Path("data/reconciliation"), help="Directory for issues.parquet and summary.json"
+    ),
+    absolute_tolerance: float = typer.Option(0.01, help="Absolute price tolerance in INR"),
+    relative_tolerance: float = typer.Option(1e-6, help="Relative price tolerance"),
+    max_lag_days: int = typer.Option(4, help="Calendar-day lag allowed for freshness"),
+) -> None:
+    """Compare two local providers for coverage, OHLCV differences and freshness."""
+    summary, _ = reconcile_providers(
+        data_dir, left_provider, right_provider, output_dir,
+        absolute_tolerance, relative_tolerance, max_lag_days,
+    )
+    print("[bold]Reconciliation[/bold]")
+    print(f"Compared rows: {summary['compared_rows']}")
+    print(f"Matching rows: {summary['matching_rows']}")
+    print(f"Issue rows: {summary['issue_rows']}")
+    for status, count in summary["issue_counts"].items():
+        print(f"  {status}: {count}")
+    for provider, stats in summary["freshness"].items():
+        freshness = "STALE" if stats["stale"] else "fresh"
+        print(
+            f"  {provider}: latest={stats['latest_date']}, "
+            f"lag={stats['lag_calendar_days_vs_latest_source']} days ({freshness})"
+        )
+    print(f"Detailed issues: {output_dir / 'issues.parquet'}")
+    print(f"Summary: {output_dir / 'summary.json'}")
 
 
 @app.command("resolve-instruments")
