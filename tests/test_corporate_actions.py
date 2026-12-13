@@ -160,7 +160,7 @@ def test_non_share_count_actions_never_change_price_factors(action_type):
         action_type=action_type,
         ex_date=date(2024, 9, 1),
         source="NSE export",
-        cash_amount=Decimal("10"),
+        cash_amount=Decimal(10),
     )
     factors = build_price_adjustment_factors([date(2024, 1, 1)], [event])
     assert factors[date(2024, 1, 1)] == Decimal(1)
