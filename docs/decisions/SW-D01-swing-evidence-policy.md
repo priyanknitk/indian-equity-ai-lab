@@ -105,6 +105,9 @@ download job, capture schedule, or redistribution.
    existing universe, EQ panel and integrity gate unchanged. Do not open or
    reuse any frozen prospective evaluation as part of this audit.
 
+See [Swing calendar audit](../swing-calendar-audit.md) for the first slice's
+input contract and return-blind replay command.
+
 | Slice | Acceptance cases |
 | --- | --- |
 | Calendar | A verified exceptional session is retained; missing/extra partitions and missing security rows have distinct outcomes. A timezone mismatch or missing special-session cutoff is rejected. |
