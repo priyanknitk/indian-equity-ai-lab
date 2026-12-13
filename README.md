@@ -7,6 +7,9 @@ An open-source research platform for systematic trading, quantitative finance, a
 The project's governing vision, research principles, roadmap, decision process
 and delivery rules are defined in [docs/project-charter.md](docs/project-charter.md).
 
+Split/bonus-adjusted prices and close-return derivation are documented in
+[docs/adjusted-prices-returns.md](docs/adjusted-prices-returns.md).
+
 ## Current experiment
 
 **EXP-001 — Momentum + Volume** investigates whether recent price momentum, combined with unusual trading volume, is associated with subsequent 5-session relative outperformance among NSE-listed equities.

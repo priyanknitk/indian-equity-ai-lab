@@ -40,6 +40,10 @@ from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
 from indian_equity_ai.ingestion.tejhq import TejHQHistoricalProvider
 from indian_equity_ai.ingestion.upstox import UpstoxHistoricalProvider
+from indian_equity_ai.reference.adjusted_returns import (
+    build_provider_adjusted_returns,
+    write_adjusted_return_summary,
+)
 from indian_equity_ai.reference.corporate_action_adjustment_audit import (
     run_corporate_action_adjustment_audit,
     run_corporate_action_adjustment_comparison,
@@ -261,6 +265,24 @@ POINT_IN_TIME_OUTPUT_OPTION = typer.Option(
     Path("data/point_in_time_universe"),
     "--output-dir",
     help="Directory for date-partitioned membership Parquet and summary.json",
+)
+ADJUSTED_RETURN_ACTIONS_OPTION = typer.Option(
+    Path("data/reference/corporate_actions.csv"),
+    "--actions",
+    help="Canonical corporate-actions CSV",
+)
+ADJUSTED_RETURN_RESOLUTIONS_OPTION = typer.Option(
+    Path("data/corporate_action_identity_audit/resolutions.csv"),
+    "--resolutions",
+    help="Exact-date corporate-action identity resolutions",
+)
+ADJUSTED_RETURN_OUTPUT_OPTION = typer.Option(
+    Path("data/derived/adjusted_returns"),
+    "--output-dir",
+    help="Directory for adjusted-price and return Parquet datasets",
+)
+ADJUSTED_RETURN_DATA_DIR_OPTION = typer.Option(
+    Path("data/raw"), "--data-dir", help="Root containing raw provider datasets"
 )
 CORPORATE_ACTION_COMPARISON_OUTPUT_OPTION = typer.Option(
     Path("data/corporate_action_adjustment_comparison"),
@@ -879,6 +901,58 @@ def compare_corporate_action_adjustments_command(
     print(f"Status transitions: {summary['status_transitions']}")
     print(f"Comparison: {output_dir / 'provider_comparison.csv'}")
     print("[yellow]Price-ratio deviations remain diagnostic only; no provider prices are mixed.[/yellow]")
+
+
+@app.command("build-adjusted-returns")
+def build_adjusted_returns_command(
+    actions_file: Path = ADJUSTED_RETURN_ACTIONS_OPTION,
+    resolutions_file: Path = ADJUSTED_RETURN_RESOLUTIONS_OPTION,
+    data_dir: Path = ADJUSTED_RETURN_DATA_DIR_OPTION,
+    provider: str = typer.Option(
+        "tejhq", help="Raw provider name; MVP supports tejhq"
+    ),
+    symbol: str | None = typer.Option(
+        None, help="Optional single symbol; omit to build all datasets"
+    ),
+    series: str = typer.Option("EQ", help="Exchange series to derive"),
+    as_of: str | None = typer.Option(
+        None, help="Optional as-of date YYYY-MM-DD"
+    ),
+    output_dir: Path = ADJUSTED_RETURN_OUTPUT_OPTION,
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Replace existing derived outputs after explicit approval",
+    ),
+) -> None:
+    """Build split/bonus-adjusted prices and close returns from raw bars."""
+    if not actions_file.exists():
+        raise typer.BadParameter(f"Corporate-actions file not found: {actions_file}")
+    if not resolutions_file.exists():
+        raise typer.BadParameter(
+            f"Identity-resolutions file not found: {resolutions_file}"
+        )
+    try:
+        result = build_provider_adjusted_returns(
+            actions_file,
+            resolutions_file,
+            data_dir,
+            output_dir,
+            provider=provider,
+            symbol=symbol,
+            series=series.upper(),
+            as_of_date=date.fromisoformat(as_of) if as_of else None,
+            overwrite=overwrite,
+        )
+    except (FileNotFoundError, FileExistsError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    summary_path = output_dir / "summary.json"
+    write_adjusted_return_summary(result, summary_path)
+    print("[bold]Adjusted prices and returns[/bold]")
+    print(f"Symbols: {result.summary['symbols']}")
+    print(f"Rows: {result.summary['rows']}")
+    print(f"Share-count actions: {result.summary['share_count_actions']}")
+    print(f"Summary: {summary_path}")
 
 
 @app.command("reconcile")
