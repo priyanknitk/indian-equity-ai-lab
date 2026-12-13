@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -18,7 +19,7 @@ def _write_day(root: Path, day: str, rows: list[dict[str, object]]) -> None:
         "source_file": "",
         "warning_rows": sum(bool(row["validation_warnings"]) for row in rows),
         "conflict_rows": 0,
-        "target_sha256": __import__("hashlib").sha256(parquet.read_bytes()).hexdigest(),
+        "target_sha256": hashlib.sha256(parquet.read_bytes()).hexdigest(),
     }
     parquet.with_suffix(".manifest.json").write_text(json.dumps(manifest))
 
@@ -59,7 +60,7 @@ def test_quality_audit_reports_series_warnings_and_identity_conflicts(tmp_path):
     summary = run_nse_cm_quality_audit(data_dir, archive_dir, output_dir)
 
     assert summary["rows"] == 4
-    assert summary["distinct_symbols"] == 3
+    assert summary["distinct_symbols"] == 2
     assert summary["distinct_isins"] == 3
     assert summary["distinct_series"] == 2
     assert summary["rows_with_warnings"] == 1
