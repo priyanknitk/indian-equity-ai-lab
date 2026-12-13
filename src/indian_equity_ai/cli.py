@@ -12,6 +12,13 @@ from rich import print
 from indian_equity_ai.data_quality.reconciliation import reconcile_providers
 from indian_equity_ai.ingestion.nse_bhavcopy import fetch_nse_bhavcopy
 from indian_equity_ai.ingestion.nse_calendar import is_nse_session_candidate
+from indian_equity_ai.ingestion.nse_cm import (
+    NseCmArchiveError,
+    NseCmFileNotFound,
+    ingest_nse_cm_date,
+    ingest_nse_cm_range,
+    write_nse_cm_run_summary,
+)
 from indian_equity_ai.ingestion.nse_corporate_actions import (
     read_nse_corporate_actions_csv,
     write_canonical_corporate_actions_csv,
@@ -130,6 +137,29 @@ NSE_SYMBOL_CHANGE_OUTPUT_OPTION = typer.Option(
 MARKET_IDENTITY_OUTPUT_OPTION = typer.Option(
     Path("data/reference/market_identity_observations.csv"),
     help="Canonical identity-observation CSV",
+)
+NSE_CM_ARCHIVE_DIR_OPTION = typer.Option(
+    Path("data/source/nse_cm_bhavcopy"),
+    "--archive-dir",
+    help="Immutable NSE CM source archive directory",
+)
+NSE_CM_DATA_DIR_OPTION = typer.Option(
+    Path("data/raw"),
+    "--data-dir",
+    help="Normalized NSE CM all-series data root",
+)
+NSE_CM_SCHEMA_OPTION = typer.Option(
+    "auto",
+    "--schema",
+    help="auto, legacy-v1, legacy-v2, legacy-auto, or udiff-v1",
+)
+NSE_CM_SUMMARY_OPTION = typer.Option(
+    Path("data/nse_cm_ingestion/summary.json"),
+    "--summary",
+    help="Range-ingestion summary JSON",
+)
+NSE_CM_INPUT_OPTION = typer.Option(
+    None, "--input", help="Optional local NSE CM CSV/CSV.GZ/ZIP archive"
 )
 
 CORPORATE_ACTIONS_RESOLUTION_INPUT_OPTION = typer.Option(
@@ -337,6 +367,117 @@ def ingest_nse_range(
         f"[bold green]Imported {imported_sessions} sessions / "
         f"{imported_rows} rows[/bold green] from {first} through {last}"
     )
+
+
+@app.command("ingest-nse-cm")
+def ingest_nse_cm_command(
+    trading_date: str = typer.Option(
+        ..., "--date", help="NSE trading date (YYYY-MM-DD)"
+    ),
+    archive_dir: Path = NSE_CM_ARCHIVE_DIR_OPTION,
+    data_dir: Path = NSE_CM_DATA_DIR_OPTION,
+    schema: str = NSE_CM_SCHEMA_OPTION,
+    strict: bool = typer.Option(
+        False,
+        "--strict",
+        help="Fail on logical-key conflicts or rows with the wrong trading date",
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Download/parse and report without normalized writes"
+    ),
+    refresh_archive: bool = typer.Option(
+        False,
+        "--refresh-archive",
+        help="Redownload and verify an existing archive SHA-256",
+    ),
+    input_file: Path | None = NSE_CM_INPUT_OPTION,
+) -> None:
+    """Ingest one official NSE CM Bhavcopy while retaining every series."""
+    day = date.fromisoformat(trading_date)
+    try:
+        result = ingest_nse_cm_date(
+            day,
+            archive_dir,
+            data_dir,
+            schema=schema,
+            strict=strict,
+            dry_run=dry_run,
+            refresh_archive=refresh_archive,
+            local_file=input_file,
+        )
+    except NseCmFileNotFound as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    except NseCmArchiveError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    print(
+        f"[bold]{result.status}[/bold] {result.trading_date}: "
+        f"{result.source_generation}, {result.raw_rows} raw / "
+        f"{result.output_rows} normalized rows"
+    )
+    print(
+        f"Duplicates: {result.duplicate_rows}; conflicts: {result.conflict_rows}; "
+        f"warnings: {result.warning_rows}"
+    )
+    print(f"Archive: {result.archive_path}")
+    print(f"Output: {result.output_path}")
+
+
+@app.command("ingest-nse-cm-range")
+def ingest_nse_cm_range_command(
+    start: str = typer.Option(..., help="Start date inclusive (YYYY-MM-DD)"),
+    end: str = typer.Option(..., help="End date inclusive (YYYY-MM-DD)"),
+    archive_dir: Path = NSE_CM_ARCHIVE_DIR_OPTION,
+    data_dir: Path = NSE_CM_DATA_DIR_OPTION,
+    summary_file: Path = NSE_CM_SUMMARY_OPTION,
+    schema: str = NSE_CM_SCHEMA_OPTION,
+    strict: bool = typer.Option(
+        False,
+        "--strict",
+        help="Fail on logical-key conflicts or rows with the wrong trading date",
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Download/parse and report without normalized writes"
+    ),
+    refresh_archive: bool = typer.Option(
+        False,
+        "--refresh-archive",
+        help="Redownload and verify existing archive SHA-256 values",
+    ),
+    scan_all_dates: bool = typer.Option(
+        False,
+        "--scan-all-dates",
+        help="Check every calendar date, including historical weekend sessions",
+    ),
+) -> None:
+    """Backfill an all-series NSE CM date range with per-date archives."""
+    first, last = date.fromisoformat(start), date.fromisoformat(end)
+    try:
+        result = ingest_nse_cm_range(
+            first,
+            last,
+            archive_dir,
+            data_dir,
+            schema=schema,
+            strict=strict,
+            dry_run=dry_run,
+            scan_all_dates=scan_all_dates,
+            refresh_archive=refresh_archive,
+        )
+    except NseCmArchiveError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    write_nse_cm_run_summary(result, summary_file)
+    totals = {
+        status: sum(item.status == status for item in result.results)
+        for status in {
+            item.status for item in result.results
+        }
+    }
+    print(f"[bold]NSE CM all-series ingestion[/bold] {first} through {last}")
+    print(f"Statuses: {dict(sorted(totals.items()))}")
+    print(f"Raw rows: {sum(item.raw_rows for item in result.results)}")
+    print(f"Normalized rows: {sum(item.output_rows for item in result.results)}")
+    print(f"Conflicts: {sum(item.conflict_rows for item in result.results)}")
+    print(f"Summary: {summary_file}")
 
 
 @app.command("import-nse-corporate-actions")
