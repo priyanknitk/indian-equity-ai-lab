@@ -226,7 +226,7 @@ results may be evaluated while the applicable topics remain open.
 
 | Record | Decision and approval point |
 | --- | --- |
-| SW-D01 | Before M1: approve the independently sourced session clock, exact cutoff and source-version evidence rules. Select auditable instrument classification and restrictions sources. Approve EQ-only pilot scope while retaining default EQ + SM; defer SM execution until it has its own evidence and capacity audit. |
+| [SW-D01](decisions/SW-D01-swing-evidence-policy.md) | Before M1: approve the independently sourced session clock, exact cutoff and source-version evidence rules. Select auditable instrument classification and restrictions sources. Approve EQ-only pilot scope while retaining default EQ + SM; defer SM execution until it has its own evidence and capacity audit. |
 | SW-D02 | Before M2: approve raw-open execution rules, tick/lot rounding, entry expiry/partials, exposure and sizing, settlement, and exit retry/terminal and mark policy. Approve any explicit sell-only successor rule separately; proposal defaults to no cross-series fills. |
 | SW-D03 | Before M2: approve action taxonomy and supported ledger treatment, dated costs, opening participation evidence/proxy and adverse slippage strategy. Approve a stop model only for a future stop-enabled slice. |
 | SW-D04 | Before M3/M4: approve the breakout thresholds, sizing and controls, benchmark series, exact chronological calendar, stress levels, statistical decision and minimums. Pick dates from the return-blind audit, not from performance. Approve independent freeze and paper promotion separately when their prerequisites are met. |
