@@ -30,6 +30,7 @@ class CorporateAction:
     cash_amount: Decimal | None = None
     purpose: str = ""
     source_url: str = ""
+    retrieved_on: date | None = None
     event_id: str = ""
 
     def __post_init__(self) -> None:
@@ -63,7 +64,6 @@ class CorporateAction:
                     self.shares_per_old_share or "",
                     self.cash_amount or "",
                     self.purpose.strip(),
-                    self.source.strip(),
                 )
             )
             object.__setattr__(self, "event_id", hashlib.sha256(identity.encode()).hexdigest())
@@ -110,6 +110,7 @@ def read_corporate_actions_csv(path: Path) -> list[CorporateAction]:
                         purpose=row.get("purpose", "").strip(),
                         source=row["source"].strip(),
                         source_url=row.get("source_url", "").strip(),
+                        retrieved_on=_optional_date(row.get("retrieved_on", "")),
                     )
                 )
             except (KeyError, ValueError) as exc:

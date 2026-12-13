@@ -12,6 +12,10 @@ from rich import print
 from indian_equity_ai.data_quality.reconciliation import reconcile_providers
 from indian_equity_ai.ingestion.nse_bhavcopy import fetch_nse_bhavcopy
 from indian_equity_ai.ingestion.nse_calendar import is_nse_session_candidate
+from indian_equity_ai.ingestion.nse_corporate_actions import (
+    read_nse_corporate_actions_csv,
+    write_canonical_corporate_actions_csv,
+)
 from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
 from indian_equity_ai.ingestion.tejhq import TejHQHistoricalProvider
@@ -30,6 +34,17 @@ OUTPUT_FILE_OPTION = typer.Option(
 )
 RECONCILIATION_OUTPUT_OPTION = typer.Option(
     Path("data/reconciliation"), help="Directory for issues.parquet and summary.json"
+)
+NSE_CORPORATE_ACTIONS_INPUT_OPTION = typer.Option(
+    ..., "--input", help="CSV downloaded from NSE"
+)
+NSE_CORPORATE_ACTIONS_OUTPUT_OPTION = typer.Option(
+    Path("data/reference/corporate_actions.csv"),
+    "--output",
+    help="Canonical normalized corporate-actions CSV",
+)
+NSE_CORPORATE_ACTIONS_RETRIEVED_OPTION = typer.Option(
+    None, help="Download date (YYYY-MM-DD); defaults to today"
 )
 
 
@@ -165,6 +180,28 @@ def ingest_nse_range(
         f"[bold green]Imported {imported_sessions} sessions / "
         f"{imported_rows} rows[/bold green] from {first} through {last}"
     )
+
+
+@app.command("import-nse-corporate-actions")
+def import_nse_corporate_actions(
+    input_file: Path = NSE_CORPORATE_ACTIONS_INPUT_OPTION,
+    output_file: Path = NSE_CORPORATE_ACTIONS_OUTPUT_OPTION,
+    retrieved_on: str | None = NSE_CORPORATE_ACTIONS_RETRIEVED_OPTION,
+) -> None:
+    """Normalize a downloaded NSE corporate-actions CSV."""
+    if not input_file.exists():
+        raise typer.BadParameter(f"Input CSV not found: {input_file}")
+    result = read_nse_corporate_actions_csv(
+        input_file,
+        date.fromisoformat(retrieved_on) if retrieved_on else date.today(),
+    )
+    write_canonical_corporate_actions_csv(result.actions, output_file)
+    print(f"[bold green]Imported:[/bold green] {len(result.actions)} unique events")
+    print(f"Duplicate rows: {result.duplicate_rows}")
+    print(f"Skipped rows: {result.skipped_rows}")
+    print(f"Output: {output_file}")
+    for warning in result.warnings:
+        print(f"[yellow]Warning:[/yellow] {warning}")
 
 
 @app.command("reconcile")

@@ -15,7 +15,7 @@ Optional fields include announcement and record dates, `shares_per_old_share`, `
 
 ## Source and acquisition
 
-NSE publishes a Corporate Actions calendar with dividend, bonus, split, rights and other action categories and a CSV export: https://data.nseindia.com/corporate-actions. The page is the primary source of truth for this project. Its downloadable export should be retained locally with retrieval date and source URL; map its fields into the canonical interchange format without dropping the original purpose text. The portal's export schema should be verified from an actual downloaded file before automating a provider adapter. Do not rely on undocumented JSON endpoints as a stable contract.
+NSE publishes a Corporate Actions calendar with dividend, bonus, split, rights and other action categories and a CSV export: https://data.nseindia.com/corporate-actions. The page is the primary source of truth for this project. Its downloadable export should be retained locally with retrieval date and source URL; map its fields into the canonical interchange format without dropping the original purpose text. The current CSV import adapter and its supported columns are documented in [NSE corporate actions import](nse-corporate-actions-import.md). It consumes a user-downloaded export and does not rely on undocumented JSON endpoints.
 
 NSE portal: https://www.nseindia.com/companies-listing/corporate-filings-actions
 
