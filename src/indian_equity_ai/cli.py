@@ -60,13 +60,40 @@ def ingest_tejhq(
     end: str = typer.Option(..., help="End date inclusive (YYYY-MM-DD)"),
     symbols_file: Path = SYMBOLS_FILE_OPTION,
     data_dir: Path = DATA_DIR_OPTION,
+    all_symbols: bool = typer.Option(
+        False, "--all-symbols", help="Ingest every NSE EQ symbol found in TejHQ"
+    ),
 ) -> None:
     """Backfill daily NSE EQ OHLCV from TejHQ's public Parquet dataset."""
-    symbols = _read_symbols(symbols_file)
+    first, last = date.fromisoformat(start), date.fromisoformat(end)
+    if first > last:
+        raise typer.BadParameter("start must be on or before end")
     provider = TejHQHistoricalProvider()
+
+    if all_symbols:
+        frame = provider.fetch_universe(first, last)
+        if frame.is_empty():
+            raise typer.BadParameter("TejHQ returned no NSE EQ rows for this date range")
+        imported_symbols = 0
+        imported_rows = 0
+        for symbol, group in frame.partition_by("symbol", as_dict=True).items():
+            symbol_name = symbol[0] if isinstance(symbol, tuple) else symbol
+            write_symbol_dataset(
+                group, data_dir, provider.name, str(symbol_name),
+                first.isoformat(), last.isoformat(),
+            )
+            imported_symbols += 1
+            imported_rows += group.height
+            print(f"[green]OK[/green] {symbol_name}: {group.height} rows")
+        print(
+            f"[bold green]Completed:[/bold green] {imported_symbols} symbols / "
+            f"{imported_rows} rows ({first} through {last})"
+        )
+        return
+
+    symbols = _read_symbols(symbols_file)
     results = ingest_symbols(
-        provider, {symbol: "" for symbol in symbols},
-        date.fromisoformat(start), date.fromisoformat(end), data_dir,
+        provider, {symbol: "" for symbol in symbols}, first, last, data_dir,
         on_result=lambda symbol, path, rows: print(
             f"[green]OK[/green] {symbol}: {rows} rows -> {path}"
         ),
@@ -151,7 +178,7 @@ def reconcile(
     start: str | None = typer.Option(None, help="Optional comparison start date YYYY-MM-DD"),
     end: str | None = typer.Option(None, help="Optional comparison end date YYYY-MM-DD"),
 ) -> None:
-    """Compare two local providers for coverage, OHLCV differences and freshness."""
+    """Compare shared-symbol OHLCV and report universe coverage separately."""
     summary, _ = reconcile_providers(
         data_dir, left_provider, right_provider, output_dir,
         absolute_tolerance, relative_tolerance, max_lag_days,
@@ -159,9 +186,12 @@ def reconcile(
         date.fromisoformat(end) if end else None,
     )
     print("[bold]Reconciliation[/bold]")
-    print(f"Compared rows: {summary['compared_rows']}")
+    print(f"Compared rows (shared symbols): {summary['compared_rows']}")
     print(f"Matching rows: {summary['matching_rows']}")
-    print(f"Issue rows: {summary['issue_rows']}")
+    print(f"OHLCV issue rows: {summary['issue_rows']}")
+    print(f"Shared symbols: {summary['coverage']['common_symbols']}")
+    print(f"Only in {left_provider}: {summary['coverage']['left_only_symbols']} symbols")
+    print(f"Only in {right_provider}: {summary['coverage']['right_only_symbols']} symbols")
     for status, count in summary["issue_counts"].items():
         print(f"  {status}: {count}")
     for provider, stats in summary["freshness"].items():
