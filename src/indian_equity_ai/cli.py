@@ -25,6 +25,12 @@ from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
 from indian_equity_ai.ingestion.tejhq import TejHQHistoricalProvider
 from indian_equity_ai.ingestion.upstox import UpstoxHistoricalProvider
+from indian_equity_ai.reference.corporate_action_gap_audit import (
+    build_corporate_action_identity_gap_audit,
+    read_corporate_action_resolution_csv,
+    write_corporate_action_identity_gap_audit,
+    write_corporate_action_identity_gap_summary,
+)
 from indian_equity_ai.reference.corporate_action_resolution import (
     build_corporate_action_resolution_summary,
     resolve_corporate_action_identities,
@@ -113,6 +119,27 @@ CORPORATE_ACTIONS_RESOLUTION_OUTPUT_OPTION = typer.Option(
     "--output-dir",
     help="Directory for resolutions.csv and summary.json",
 )
+CORPORATE_ACTION_GAP_AUDIT_INPUT_OPTION = typer.Option(
+    Path("data/corporate_action_identity_audit/resolutions.csv"),
+    "--resolutions",
+    help="Per-action resolution CSV produced by the identity resolver",
+)
+CORPORATE_ACTION_GAP_IDENTITY_INPUTS_OPTION = typer.Option(
+    [],
+    "--identities",
+    help="Optional dated NSE MII identity CSV; repeat for multiple snapshots",
+)
+CORPORATE_ACTION_GAP_MARKET_INPUT_OPTION = typer.Option(
+    Path("data/reference/market_identity_observations.csv"),
+    "--market-identities",
+    help="Optional market-derived identity observations CSV",
+)
+CORPORATE_ACTION_GAP_OUTPUT_OPTION = typer.Option(
+    Path("data/corporate_action_identity_audit/gap_audit"),
+    "--output-dir",
+    help="Directory for gap_details.csv and summary.json",
+)
+
 
 
 def _read_symbols(path: Path) -> list[str]:
@@ -379,6 +406,48 @@ def resolve_corporate_action_identities_command(
     for status, count in summary["status_counts"].items():
         print(f"  {status}: {count}")
     print(f"Detailed results: {output_dir / 'resolutions.csv'}")
+    print(f"Summary: {output_dir / 'summary.json'}")
+
+
+
+@app.command("audit-corporate-action-identity-gaps")
+def audit_corporate_action_identity_gaps_command(
+    resolutions_file: Path = CORPORATE_ACTION_GAP_AUDIT_INPUT_OPTION,
+    identity_files: list[Path] = CORPORATE_ACTION_GAP_IDENTITY_INPUTS_OPTION,
+    market_identity_file: Path | None = CORPORATE_ACTION_GAP_MARKET_INPUT_OPTION,
+    output_dir: Path = CORPORATE_ACTION_GAP_OUTPUT_OPTION,
+) -> None:
+    """Diagnose unresolved identity coverage without changing resolver outcomes."""
+    if not resolutions_file.exists():
+        raise typer.BadParameter(f"Resolution CSV not found: {resolutions_file}")
+    for path in identity_files:
+        if not path.exists():
+            raise typer.BadParameter(f"Identity-observations file not found: {path}")
+
+    resolutions = read_corporate_action_resolution_csv(resolutions_file)
+    identity_observations = []
+    for path in identity_files:
+        identity_observations.extend(read_identity_observations_csv(path))
+    market_observations = (
+        read_identity_observations_csv(market_identity_file)
+        if market_identity_file is not None and market_identity_file.exists()
+        else []
+    )
+    rows, summary = build_corporate_action_identity_gap_audit(
+        resolutions, identity_observations, market_observations
+    )
+    write_corporate_action_identity_gap_audit(
+        rows, output_dir / "gap_details.csv"
+    )
+    write_corporate_action_identity_gap_summary(
+        summary, output_dir / "summary.json"
+    )
+    print("[bold]Corporate-action identity gap audit[/bold]")
+    print(f"Total resolutions: {summary['total_resolutions']}")
+    print(f"Unresolved actions: {summary['unresolved_actions']}")
+    print(f"Distinct unresolved symbols: {summary['distinct_unresolved_symbols']}")
+    print(f"Diagnostic categories: {summary['diagnostic_category_counts']}")
+    print(f"Detailed gaps: {output_dir / 'gap_details.csv'}")
     print(f"Summary: {output_dir / 'summary.json'}")
 
 

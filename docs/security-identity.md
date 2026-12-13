@@ -110,3 +110,36 @@ explicit symbol transitions published by NSE. An action ISIN, when present,
 must agree with the exact-date observation. It never uses a nearest-date
 observation, forward/backward fill, an inferred validity interval, or an
 OHLCV row as a prerequisite.
+
+
+## Corporate-action identity gap audit
+
+After running the corporate-action identity resolver, generate a diagnostic
+report for unresolved actions:
+
+```bash
+uv run ieal audit-corporate-action-identity-gaps \
+  --resolutions data/corporate_action_identity_audit/resolutions.csv \
+  --identities data/reference/identity_observations.csv \
+  --market-identities data/reference/market_identity_observations.csv \
+  --output-dir data/corporate_action_identity_audit/gap_audit
+```
+
+Repeat `--identities` for each dated MII snapshot available. The identity
+snapshot inputs and market-derived observations are kept separate in the
+diagnostics. The market-observation input is optional; if the default path is
+absent, the audit still reports the supplied MII coverage.
+
+The command writes:
+
+- `gap_details.csv`: one row per unresolved action, with series, action type,
+  ex-date, resolution status, and the nearest previous/next same-symbol,
+  same-series observation dates in each supplied evidence set.
+- `summary.json`: unresolved counts grouped by status, series, action type,
+  year, diagnostic category, and the top unresolved symbols; it also records
+  the observation-date coverage supplied to the audit.
+
+Neighboring observations and their calendar-day distances are diagnostic
+context only. They do not prove that a symbol/series/ISIN mapping was valid on
+the ex-date and are never used to change a resolution. The audit does not
+infer validity intervals, fill missing dates, or silently resolve actions.
