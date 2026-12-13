@@ -56,3 +56,27 @@ TejHQ states that personal research, backtesting, paper trading, local storage, 
 - https://www.nseindia.com/
 
 The TejHQ pipeline code is MIT-licensed, but that licence does not apply to the underlying exchange data. Never commit credentials or downloaded market datasets to Git.
+
+
+## Cross-source reconciliation
+
+After importing both providers for overlapping dates, run:
+
+```bash
+uv run ieal reconcile
+```
+
+By default, reconciliation compares only the intersection of the providers' available date ranges. This matters because TejHQ contains the historical archive while direct NSE Bhavcopy imports are incremental. Use `--start` and `--end` to choose a specific comparison window:
+
+```bash
+uv run ieal reconcile --start 2026-12-01 --end 2026-12-11
+```
+
+The command:
+- Full-outer-joins on `date, symbol`, so missing bars are visible on either side.
+- Reports `missing_left`, `missing_right`, and `value_mismatch` rows.
+- Compares OHLC prices with configurable absolute/relative tolerances and volume exactly.
+- Reports row/symbol counts, each source's latest date, age in calendar days, and a configurable stale threshold (default four days).
+- Writes `data/reconciliation/summary.json` and `data/reconciliation/issues.parquet`.
+
+A missing row can reflect series membership, suspension, a source gap, or a different universe; investigate before treating it as a bad record. The freshness threshold is calendar-day based, so adjust it around long exchange holidays. This comparison checks the two ingestion paths, not independent data sources: TejHQ is also derived from exchange Bhavcopy.
