@@ -9,6 +9,8 @@ and delivery rules are defined in [docs/project-charter.md](docs/project-charter
 
 Split/bonus-adjusted prices and close-return derivation are documented in
 [docs/adjusted-prices-returns.md](docs/adjusted-prices-returns.md).
+The strict pre-portfolio EQ panel is documented in
+[docs/research-inputs-eq-panel.md](docs/research-inputs-eq-panel.md).
 
 ## Current experiment
 

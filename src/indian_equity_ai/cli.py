@@ -67,6 +67,11 @@ from indian_equity_ai.reference.point_in_time_universe import (
     build_point_in_time_universe,
     write_universe_summary,
 )
+from indian_equity_ai.reference.research_inputs import (
+    ResearchInputPreflightError,
+    build_eq_research_inputs,
+    read_expected_session_dates,
+)
 from indian_equity_ai.reference.security_identity import (
     read_identity_observations_csv,
     read_symbol_transitions_csv,
@@ -283,6 +288,16 @@ ADJUSTED_RETURN_OUTPUT_OPTION = typer.Option(
 )
 ADJUSTED_RETURN_DATA_DIR_OPTION = typer.Option(
     Path("data/raw"), "--data-dir", help="Root containing raw provider datasets"
+)
+RESEARCH_INPUT_OUTPUT_OPTION = typer.Option(
+    Path("data/research_inputs/eq_panel"),
+    "--output-dir",
+    help="Directory for EQ research panel, PIT evidence and summary.json",
+)
+RESEARCH_INPUT_EXPECTED_SESSIONS_OPTION = typer.Option(
+    None,
+    "--expected-sessions",
+    help="Optional one-date-per-line/CSV list used for missing-partition gates",
 )
 CORPORATE_ACTION_COMPARISON_OUTPUT_OPTION = typer.Option(
     Path("data/corporate_action_adjustment_comparison"),
@@ -953,6 +968,65 @@ def build_adjusted_returns_command(
     print(f"Rows: {result.summary['rows']}")
     print(f"Share-count actions: {result.summary['share_count_actions']}")
     print(f"Summary: {summary_path}")
+
+
+@app.command("build-research-inputs-eq-panel")
+def build_research_inputs_eq_panel_command(
+    start: str = typer.Option(..., help="First after-close decision date (YYYY-MM-DD)"),
+    end: str = typer.Option(..., help="Last after-close decision date (YYYY-MM-DD)"),
+    status_file: Path = POINT_IN_TIME_STATUS_INPUT_OPTION,
+    actions_file: Path = ADJUSTED_RETURN_ACTIONS_OPTION,
+    resolutions_file: Path = ADJUSTED_RETURN_RESOLUTIONS_OPTION,
+    data_dir: Path = POINT_IN_TIME_DATA_DIR_OPTION,
+    expected_sessions_file: Path | None = RESEARCH_INPUT_EXPECTED_SESSIONS_OPTION,
+    output_dir: Path = RESEARCH_INPUT_OUTPUT_OPTION,
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Replace existing derived research evidence after explicit approval",
+    ),
+) -> None:
+    """Build exact-identity EQ inputs and strict preflight coverage evidence."""
+    for label, path in (
+        ("Security-status observations", status_file),
+        ("Corporate-actions", actions_file),
+        ("Identity-resolutions", resolutions_file),
+    ):
+        if not path.exists():
+            raise typer.BadParameter(f"{label} file not found: {path}")
+    if expected_sessions_file is not None and not expected_sessions_file.exists():
+        raise typer.BadParameter(
+            f"Expected sessions file not found: {expected_sessions_file}"
+        )
+    try:
+        result = build_eq_research_inputs(
+            status_file,
+            actions_file,
+            resolutions_file,
+            data_dir,
+            output_dir,
+            date.fromisoformat(start),
+            date.fromisoformat(end),
+            expected_session_dates=(
+                read_expected_session_dates(expected_sessions_file)
+                if expected_sessions_file is not None
+                else None
+            ),
+            overwrite=overwrite,
+        )
+    except (
+        FileNotFoundError,
+        FileExistsError,
+        ResearchInputPreflightError,
+        ValueError,
+    ) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    print("[bold]EQ research inputs preflight[/bold]")
+    print(f"Rows: {result.summary['rows']}")
+    print(f"Decision dates: {len(result.summary['decision_dates'])}")
+    print(f"Applied actions: {len(result.summary['applied_action_ids'])}")
+    print(f"Panel: {result.output_path}")
+    print(f"Summary: {output_dir / 'summary.json'}")
 
 
 @app.command("reconcile")
