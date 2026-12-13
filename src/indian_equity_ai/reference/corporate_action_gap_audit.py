@@ -98,8 +98,12 @@ def _gap_context(
         diagnostic = "market_observation_before_only"
     elif market_after:
         diagnostic = "market_observation_after_only"
-    elif mii_before or mii_after:
-        diagnostic = "mii_observation_nearby_only"
+    elif mii_before and mii_after:
+        diagnostic = "mii_observations_on_both_sides"
+    elif mii_before:
+        diagnostic = "mii_observation_before_only"
+    elif mii_after:
+        diagnostic = "mii_observation_after_only"
     else:
         diagnostic = "no_symbol_series_observations_in_audit_inputs"
 
