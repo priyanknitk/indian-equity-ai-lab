@@ -62,7 +62,9 @@ observations, status snapshots, symbol transitions, and exact-date resolution.
 See [docs/nse-all-series-ingestion.md](docs/nse-all-series-ingestion.md) for
 historical official NSE CM ingestion across all published series. See
 [docs/nse-cm-quality-audit.md](docs/nse-cm-quality-audit.md) for the read-only
-coverage, warning, identity and provenance audit.
+coverage, warning, identity and provenance audit. See
+[docs/series-aware-corporate-action-audit.md](docs/series-aware-corporate-action-audit.md)
+for ISIN/series-aware split and bonus price diagnostics and provider comparison.
 
 ## Repository layout
 
