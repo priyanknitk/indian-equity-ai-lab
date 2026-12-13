@@ -282,7 +282,7 @@ def write_mii_snapshot_manifest_summary(
         "snapshots": snapshot_summaries,
         "warnings": warnings,
     }
-    path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def write_nse_mii_coverage_csv(rows: list[dict[str, object]], path: Path) -> None:
@@ -304,4 +304,4 @@ def write_nse_mii_coverage_summary(
 ) -> None:
     """Write the MII event-date coverage summary."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
