@@ -9,7 +9,8 @@ from pathlib import Path
 import typer
 from rich import print
 
-from indian_equity_ai.data_quality.nse_cm_audit import run_nse_cm_quality_audit\nfrom indian_equity_ai.data_quality.reconciliation import reconcile_providers
+from indian_equity_ai.data_quality.nse_cm_audit import run_nse_cm_quality_audit
+from indian_equity_ai.data_quality.reconciliation import reconcile_providers
 from indian_equity_ai.ingestion.nse_bhavcopy import fetch_nse_bhavcopy
 from indian_equity_ai.ingestion.nse_calendar import is_nse_session_candidate
 from indian_equity_ai.ingestion.nse_cm import (
@@ -854,7 +855,10 @@ def audit_nse_cm_quality_command(
     """Audit NSE CM all-series Parquet coverage and source integrity."""
     summary = run_nse_cm_quality_audit(data_dir, archive_dir, output_dir)
     print("[bold]NSE CM all-series data-quality audit[/bold]")
-    print(f"Parquet files: {summary['parquet_files_read']} / {summary['parquet_files_found']}")
+    print(
+        f"Parquet files: {summary['parquet_files_read']} / "
+        f"{summary['parquet_files_found']}"
+    )
     print(f"Rows: {summary['rows']}")
     print(
         f"Dates: {summary['distinct_observed_dates']} "
@@ -865,7 +869,10 @@ def audit_nse_cm_quality_command(
         f"series: {summary['distinct_series']}"
     )
     print(f"Rows with warnings: {summary['rows_with_warnings']}")
-    print(f"Exact-date identity conflicts: {summary['exact_date_symbol_series_isin_conflicts']}")
+    print(
+        "Exact-date identity conflicts: "
+        f"{summary['exact_date_symbol_series_isin_conflicts']}"
+    )
     print(f"Integrity issues: {summary['integrity_issue_count']}")
     print(f"Reports: {output_dir}")
 
