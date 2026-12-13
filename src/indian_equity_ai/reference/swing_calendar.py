@@ -8,6 +8,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import TypedDict
 from zoneinfo import ZoneInfo
 
 from indian_equity_ai.ingestion.nse_cm import PROVIDER
@@ -16,6 +17,39 @@ IST = ZoneInfo("Asia/Kolkata")
 FIELDS = ("date", "kind", "open_at", "close_at", "cutoff_at", "source_ref")
 SESSION_KINDS = {"regular", "special"}
 VERDICT_BLOCKED = "BLOCKED_NO_ESTIMATE"
+
+
+class CalendarAuditDay(TypedDict):
+    date: str
+    kind: str | None
+    source_ref: str | None
+    open_at: str | None
+    close_at: str | None
+    cutoff_at: str | None
+    cutoff_utc: str | None
+    cutoff_status: str
+    next_scheduled_session_in_range: str | None
+    partition: str | None
+    calendar_status: str
+
+
+class CalendarAudit(TypedDict):
+    schema_version: int
+    scope: str
+    exchange: str
+    segment: str
+    provider: str
+    calendar_sha256: str | None
+    start: str
+    end: str
+    status_counts: dict[str, int]
+    documented_sessions: int
+    expected_sessions: int | None
+    observed_partitions: int
+    missing_cutoffs: int
+    blocking_reasons: list[str]
+    verdict: str
+    days: list[CalendarAuditDay]
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,7 +112,7 @@ def _iso(instant: date | datetime | None) -> str | None:
 
 def audit_swing_calendar(
     data_dir: Path, start: date, end: date, calendar_file: Path | None = None
-) -> dict[str, object]:
+) -> CalendarAudit:
     """Check partition presence without interpreting any instrument or price rows."""
     if start > end:
         raise ValueError("start must be on or before end")
@@ -87,7 +121,7 @@ def audit_swing_calendar(
     payload = calendar_file.read_bytes() if calendar_file is not None else None
     calendar = _read_calendar(payload) if payload is not None else {}
     provider_prefix = Path(f"provider={PROVIDER}") / "interval=1d"
-    rows = []
+    rows: list[CalendarAuditDay] = []
     next_session = None
     # A missing calendar day breaks the successor chain; a missing file does not.
     for days_from_start in range((end - start).days, -1, -1):
@@ -153,7 +187,7 @@ def audit_swing_calendar(
     }
 
 
-def write_swing_calendar_audit(result: dict[str, object], output_file: Path) -> None:
+def write_swing_calendar_audit(result: CalendarAudit, output_file: Path) -> None:
     output_file.parent.mkdir(parents=True, exist_ok=True)
     with output_file.open("x", encoding="utf-8") as handle:
         handle.write(json.dumps(result, indent=2, sort_keys=True) + "\n")

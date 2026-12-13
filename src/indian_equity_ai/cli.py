@@ -91,6 +91,10 @@ from indian_equity_ai.reference.swing_calendar import (
     audit_swing_calendar,
     write_swing_calendar_audit,
 )
+from indian_equity_ai.reference.swing_preflight import (
+    audit_swing_evidence,
+    write_swing_evidence_audit,
+)
 
 app = typer.Typer(help="Indian Equity AI Lab research tools.")
 INSTRUMENTS_OPTION = typer.Option(
@@ -1004,6 +1008,38 @@ def audit_swing_calendar_command(
         )
         write_swing_calendar_audit(result, output_file)
     except (OSError, ValueError, csv.Error) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    print(f"Verdict: {result['verdict']}; report: {output_file}")
+    if result["verdict"] == VERDICT_BLOCKED:
+        raise typer.Exit(code=1)
+
+
+@app.command("audit-swing-evidence")
+def audit_swing_evidence_command(
+    start: Annotated[str, typer.Option(help="First civil date (YYYY-MM-DD)")],
+    end: Annotated[str, typer.Option(help="Last civil date (YYYY-MM-DD)")],
+    output_file: Annotated[Path, typer.Option(help="New report JSON file")],
+    calendar_file: Annotated[Path | None, typer.Option(help="Independent calendar CSV")] = None,
+    evidence_file: Annotated[Path | None, typer.Option(help="Local evidence manifest JSON")] = None,
+    prospective: Annotated[bool, typer.Option(help="Require contemporaneous capture receipts")] = (
+        False
+    ),
+    status_file: Path = POINT_IN_TIME_STATUS_INPUT_OPTION,
+    data_dir: Path = POINT_IN_TIME_DATA_DIR_OPTION,
+) -> None:
+    """Audit swing evidence and record blockers without evaluating returns."""
+    try:
+        result = audit_swing_evidence(
+            data_dir,
+            status_file,
+            date.fromisoformat(start),
+            date.fromisoformat(end),
+            calendar_file=calendar_file,
+            evidence_file=evidence_file,
+            mode="prospective" if prospective else "historical",
+        )
+        write_swing_evidence_audit(result, output_file)
+    except (OSError, ValueError, csv.Error, PolarsError) as exc:
         raise typer.BadParameter(str(exc)) from exc
     print(f"Verdict: {result['verdict']}; report: {output_file}")
     if result["verdict"] == VERDICT_BLOCKED:
