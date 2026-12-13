@@ -35,6 +35,17 @@ OUTPUT_FILE_OPTION = typer.Option(
 RECONCILIATION_OUTPUT_OPTION = typer.Option(
     Path("data/reconciliation"), help="Directory for issues.parquet and summary.json"
 )
+NSE_CORPORATE_ACTIONS_INPUT_OPTION = typer.Option(
+    ..., "--input", help="CSV downloaded from NSE"
+)
+NSE_CORPORATE_ACTIONS_OUTPUT_OPTION = typer.Option(
+    Path("data/reference/corporate_actions.csv"),
+    "--output",
+    help="Canonical normalized corporate-actions CSV",
+)
+NSE_CORPORATE_ACTIONS_RETRIEVED_OPTION = typer.Option(
+    None, help="Download date (YYYY-MM-DD); defaults to today"
+)
 
 
 def _read_symbols(path: Path) -> list[str]:
@@ -173,15 +184,9 @@ def ingest_nse_range(
 
 @app.command("import-nse-corporate-actions")
 def import_nse_corporate_actions(
-    input_file: Path = typer.Option(..., "--input", help="CSV downloaded from NSE"),
-    output_file: Path = typer.Option(
-        Path("data/reference/corporate_actions.csv"),
-        "--output",
-        help="Canonical normalized corporate-actions CSV",
-    ),
-    retrieved_on: str | None = typer.Option(
-        None, help="Download date (YYYY-MM-DD); defaults to today's date"
-    ),
+    input_file: Path = NSE_CORPORATE_ACTIONS_INPUT_OPTION,
+    output_file: Path = NSE_CORPORATE_ACTIONS_OUTPUT_OPTION,
+    retrieved_on: str | None = NSE_CORPORATE_ACTIONS_RETRIEVED_OPTION,
 ) -> None:
     """Normalize a downloaded NSE corporate-actions CSV."""
     if not input_file.exists():
