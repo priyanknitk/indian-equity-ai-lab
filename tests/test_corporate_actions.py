@@ -85,3 +85,13 @@ def test_adjustment_as_of_date_can_be_explicitly_selected():
         [date(2024, 9, 20)], [event], as_of_date=date(2024, 9, 26)
     )
     assert factors[date(2024, 9, 20)] == Decimal("0.5")
+
+
+def test_interest_is_not_silently_price_adjusted():
+    event = CorporateAction(
+        symbol="RELIANCE", action_type="interest", ex_date=date(2024, 9, 1),
+        source="NSE export", cash_amount=Decimal(5),
+    )
+    assert build_price_adjustment_factors(
+        [date(2024, 1, 1)], [event]
+    )[date(2024, 1, 1)] == 1

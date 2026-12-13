@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-ACTION_TYPES = {"split", "bonus", "dividend", "rights", "buyback", "other"}
+ACTION_TYPES = {"split", "bonus", "dividend", "interest", "rights", "buyback", "other"}
 
 
 @dataclass(frozen=True, slots=True)

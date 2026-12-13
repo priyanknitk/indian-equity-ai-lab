@@ -105,8 +105,11 @@ def _parse_purpose(purpose: str) -> tuple[str, Decimal | None, Decimal | None]:
 
     if "RIGHT" in upper:
         return "rights", None, None
-    if "BUYBACK" in upper or "BUY-BACK" in upper:
+    # NSE descriptions use both "Buyback" and "Buy Back"/"Buy-Back".
+    if re.search(r"BUY\s*[- ]?\s*BACK", upper):
         return "buyback", None, None
+    if "INTEREST" in upper:
+        return "interest", None, None
     return "other", None, None
 
 
