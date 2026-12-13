@@ -6,11 +6,11 @@ price view and are explicitly limited to share-count-changing actions.
 
 import csv
 import hashlib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Iterable
 
 ACTION_TYPES = {"split", "bonus", "dividend", "rights", "buyback", "other"}
 
@@ -42,8 +42,9 @@ class CorporateAction:
             raise ValueError(f"Unsupported action_type: {action_type}")
         if not self.source.strip():
             raise ValueError("Corporate action source is required")
-        if action_type in {"split", "bonus"}:
-            if self.shares_per_old_share is None or self.shares_per_old_share <= 0:
+        if action_type in {"split", "bonus"} and (
+            self.shares_per_old_share is None or self.shares_per_old_share <= 0
+        ):
                 raise ValueError(
                     f"{action_type} requires a positive shares_per_old_share ratio"
                 )
@@ -132,7 +133,7 @@ def build_price_adjustment_factors(
     ]
     result: dict[date, Decimal] = {}
     for trading_date in sorted(set(trading_dates)):
-        factor = Decimal("1")
+        factor = Decimal(1)
         for action in events:
             if trading_date < action.ex_date:
                 # __post_init__ guarantees the ratio exists and is positive.
