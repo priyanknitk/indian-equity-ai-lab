@@ -83,7 +83,7 @@ def test_audit_marks_missing_ex_date_bar_as_diagnostic(tmp_path):
         action_type="bonus",
         ex_date=date(2024, 1, 2),
         source="NSE",
-        shares_per_old_share=Decimal("2"),
+        shares_per_old_share=Decimal(2),
     )
     resolution = CorporateActionIdentityResolution(
         event_id=event.event_id,
@@ -109,7 +109,7 @@ def test_audit_does_not_treat_unresolved_identity_as_market_match(tmp_path):
         action_type="bonus",
         ex_date=date(2024, 1, 2),
         source="NSE",
-        shares_per_old_share=Decimal("2"),
+        shares_per_old_share=Decimal(2),
     )
     resolution = CorporateActionIdentityResolution(
         event_id=event.event_id,
