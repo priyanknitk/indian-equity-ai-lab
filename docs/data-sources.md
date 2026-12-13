@@ -1,38 +1,58 @@
 # Data sources and licensing
 
-## Provider decision for the first implementation
+## Selected sources
 
-The first authenticated adapter targets **Upstox Historical Candle API V3**. Its official documentation describes daily candles available from January 2000, with a maximum one-decade retrieval window per request. Requests require an Upstox bearer access token and an instrument key:
-- https://upstox.com/developer/api-documentation/v3/get-historical-candle-data/
+### TejHQ historical dataset
 
-Instrument keys are resolved through Upstox's authenticated Instrument Search API, filtered to the exact NSE cash-equity segment and EQ instrument type:
-- https://upstox.com/developer/api-documentation/instrument-search/
+The default historical backfill source is TejHQ's public Hugging Face dataset:
+- Dataset: https://huggingface.co/datasets/tejhq/indian-markets
+- Pipeline/source: https://github.com/tejhq/tej-bazaar
+- Data documentation: https://tejhq.dev/docs
+- Data terms: https://tejhq.dev/data-terms
 
-The adapter is isolated behind a provider-neutral interface. Zerodha Kite Connect is a viable alternative and documents archived daily candles across several years:
-- https://kite.trade/docs/connect/v3/historical/
+The adapter downloads yearly NSE Parquet rollups and filters to the requested symbol, date range, and NSE EQ series. TejHQ documents NSE equity coverage from 2010-01-04. Its raw Bhavcopy tree contains unadjusted OHLCV; use the separate adjusted-price tree only after explicitly choosing an adjustment methodology.
 
-For institutional-grade source data and explicit licensing, evaluate NSE Data & Analytics' EOD/Historical Data products:
-- https://www.nse.in/static/market-data/eod-historical-data-subscription
-- https://www.nse.in/static/nse-data-and-analytics/data-information-vending
+### Direct NSE Bhavcopy
 
-Do not assume broker API access grants redistribution rights. Before using a source beyond private research, verify current account entitlements, API terms, data usage rights, rate limits, corporate-action treatment, and redistribution restrictions.
+For independent daily verification and incremental updates, the project can download the official NSE CM-UDiFF Common Bhavcopy Final ZIP:
+- NSE reports portal: https://www.nseindia.com/all-reports
+- Current file pattern: `BhavCopy_NSE_CM_0_0_0_YYYYMMDD_F_0000.csv.zip`
+- Direct archive host: `https://nsearchives.nseindia.com/content/cm/`
 
-## Canonical dataset
+The direct downloader currently supports the CM-UDiFF schema from 2024-07-08 onward. Older dates should be backfilled from TejHQ. It imports NSE EQ series only and rejects malformed or invalid OHLCV rows.
 
-Daily rows use these columns:
-- `date`: exchange-local trading date
-- `symbol`: stable internal symbol
-- `open`, `high`, `low`, `close`: numeric prices
-- `volume`: traded quantity
+### Other providers
 
-The first adapter stores provider-returned OHLCV values as supplied. It does not claim that prices are adjusted for dividends or splits. Adjustment policy must be explicit before return calculations or backtests.
+The older Upstox adapter remains available as an optional provider. It is not required for the TejHQ/NSE workflow.
 
-## Storage and provenance
+## Usage
 
-Raw files are stored locally under `data/raw/provider=<provider>/interval=1d/`, one Parquet file per symbol. A sibling JSON manifest records the provider, requested range, row count, observed date range, retrieval timestamp, schema version, and SHA-256 checksum.
+Backfill the configured symbols from TejHQ:
 
-Raw market data is excluded from Git. Never commit credentials or datasets unless redistribution is explicitly permitted.
+```bash
+uv run ieal ingest-tejhq --start 2018-01-01 --end 2026-12-12
+```
 
-## Historical universe caveat
+Import a daily official NSE Bhavcopy (after the exchange has published it):
 
-The initial symbol list is only a pipeline smoke-test sample. It is not a point-in-time universe. Long-horizon backtests require historical constituents, delisted securities, symbol changes, and corporate-action handling to avoid survivorship and look-ahead bias.
+```bash
+uv run ieal ingest-nse-bhavcopy --date 2026-12-11
+```
+
+TejHQ files are stored under `data/raw/provider=tejhq/interval=1d/`; direct exchange files are stored under `data/raw/provider=nse_bhavcopy/interval=1d/`. The same canonical OHLCV schema and JSON provenance manifests are used for both.
+
+## Data quality and reconciliation
+
+- TejHQ's public dataset is itself built from official NSE/BSE Bhavcopy files. The direct NSE feed is therefore an independent retrieval/ingestion check, not an independent market-data origin.
+- Reconcile overlapping dates on `date, symbol`; compare OHLCV values and record any differences rather than silently overwriting one source with another.
+- The initial direct downloader handles CM-UDiFF files only; legacy NSE formats are intentionally not parsed by this adapter.
+- Raw Bhavcopy prices are unadjusted. Corporate actions (splits, bonuses, dividends, symbol/ISIN changes) must be handled before computing long-horizon returns.
+- Missing rows may indicate a holiday, a suspended security, a series change, or a source gap; do not automatically forward-fill prices.
+
+## Licensing and permitted use
+
+TejHQ states that personal research, backtesting, paper trading, local storage, and private dashboards are free. Its terms prohibit publishing or reselling raw data and require a Pro plan for use in a product, for clients, or inside a business. TejHQ also states it does not hold an NSE/BSE data licence; exchange terms apply independently. Review the current terms before any redistribution or commercial use:
+- https://tejhq.dev/data-terms
+- https://www.nseindia.com/
+
+The TejHQ pipeline code is MIT-licensed, but that licence does not apply to the underlying exchange data. Never commit credentials or downloaded market datasets to Git.
