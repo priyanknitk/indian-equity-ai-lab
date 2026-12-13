@@ -118,7 +118,9 @@ def read_corporate_actions_csv(path: Path) -> list[CorporateAction]:
 
 
 def build_price_adjustment_factors(
-    trading_dates: Iterable[date], actions: Iterable[CorporateAction]
+    trading_dates: Iterable[date],
+    actions: Iterable[CorporateAction],
+    as_of_date: date | None = None,
 ) -> dict[date, Decimal]:
     """Return backward split/bonus factors for each date, on current share basis.
 
@@ -126,13 +128,18 @@ def build_price_adjustment_factors(
     shares_per_old_share for all subsequent split and bonus events. Dividends,
     rights, buybacks and other actions are deliberately not auto-adjusted.
     """
+    dates = sorted(set(trading_dates))
+    if not dates:
+        return {}
+    adjustment_date = as_of_date or dates[-1]
     events = [
         action
         for action in actions
         if action.action_type in {"split", "bonus"}
+        and action.ex_date <= adjustment_date
     ]
     result: dict[date, Decimal] = {}
-    for trading_date in sorted(set(trading_dates)):
+    for trading_date in dates:
         factor = Decimal(1)
         for action in events:
             if trading_date < action.ex_date:
