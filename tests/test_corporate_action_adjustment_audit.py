@@ -4,6 +4,7 @@ from decimal import Decimal
 import polars as pl
 
 from indian_equity_ai.reference.corporate_action_adjustment_audit import (
+    _select_identity_bars,
     build_corporate_action_adjustment_audit,
     run_corporate_action_adjustment_comparison,
 )
@@ -520,3 +521,58 @@ def test_missing_ex_date_keeps_stale_predecessor_freshness_diagnostic(tmp_path):
     assert rows[0]["previous_bar_date"] == "2024-01-01"
     assert rows[0]["observed_nse_sessions_since_previous_bar"] == 2
     assert rows[0]["previous_bar_freshness_status"] == "stale"
+
+
+
+def test_event_instrument_id_confirmation_requires_resolved_symbol_ex_date_row():
+    market = pl.DataFrame([
+        _all_series_row(
+            "2024-01-01", "OLD", "SM", "INE000B01000", 100.0, "12345"
+        ),
+        _all_series_row(
+            "2024-01-02", "OTHER", "SM", "INE000A01000", 51.0, "12345"
+        ),
+    ])
+
+    selected, method, error = _select_identity_bars(
+        market, "NEW", "SM", "INE000A01000",
+        date(2024, 1, 2), ("12345",),
+    )
+
+    assert error is None
+    assert method == "isin_and_series"
+    assert selected.filter(pl.col("date") < date(2024, 1, 2)).is_empty()
+
+
+def test_duplicate_null_isin_predecessor_is_deduplicated_after_identity_union(tmp_path):
+    _write_all_series_day(tmp_path, "2024-01-01", [
+        _all_series_row(
+            "2024-01-01", "NEW", "SM", None, 100.0, "12345"
+        ),
+    ])
+    _write_all_series_day(tmp_path, "2024-01-02", [
+        _all_series_row(
+            "2024-01-02", "NEW", "SM", "INE000A01000", 51.0, "12345"
+        ),
+    ])
+    event, resolution = _all_series_event_and_resolution()
+    resolution = CorporateActionIdentityResolution(
+        event_id=resolution.event_id,
+        symbol=resolution.symbol,
+        resolved_symbol=resolution.resolved_symbol,
+        series=resolution.series,
+        isin=resolution.isin,
+        action_type=resolution.action_type,
+        ex_date=resolution.ex_date,
+        resolution_status=resolution.resolution_status,
+        reason=resolution.reason,
+        exchange_instrument_ids=("12345",),
+    )
+
+    rows, _ = build_corporate_action_adjustment_audit(
+        [event], [resolution], tmp_path, "nse_cm_all_series"
+    )
+
+    assert rows[0]["audit_status"] == "ready_for_review"
+    assert rows[0]["previous_bar_date"] == "2024-01-01"
+    assert rows[0]["previous_bar_identity_match"] == "isin_and_event_instrument_id_series"
