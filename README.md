@@ -11,6 +11,8 @@ Split/bonus-adjusted prices and close-return derivation are documented in
 [docs/adjusted-prices-returns.md](docs/adjusted-prices-returns.md).
 The strict pre-portfolio EQ panel is documented in
 [docs/research-inputs-eq-panel.md](docs/research-inputs-eq-panel.md).
+The one-shot local-data verdict is documented in
+[docs/research-integrity-gate.md](docs/research-integrity-gate.md).
 
 ## Current experiment
 
@@ -38,6 +40,13 @@ Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 uv sync --extra dev
 uv run pytest
 uv run ieal status
+```
+
+After local reference and market data are present, validate the full research
+pipeline and emit a fail-closed verdict:
+
+```bash
+uv run ieal verify-research-integrity
 ```
 
 Backfill the full NSE EQ universe from TejHQ (recommended for research):

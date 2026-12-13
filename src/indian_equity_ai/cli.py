@@ -11,6 +11,11 @@ from rich import print
 
 from indian_equity_ai.data_quality.nse_cm_audit import run_nse_cm_quality_audit
 from indian_equity_ai.data_quality.reconciliation import reconcile_providers
+from indian_equity_ai.data_quality.research_integrity import (
+    VERDICT_FAIL,
+    ResearchIntegrityError,
+    run_research_integrity_gate,
+)
 from indian_equity_ai.ingestion.nse_bhavcopy import fetch_nse_bhavcopy
 from indian_equity_ai.ingestion.nse_calendar import is_nse_session_candidate
 from indian_equity_ai.ingestion.nse_cm import (
@@ -303,6 +308,11 @@ CORPORATE_ACTION_COMPARISON_OUTPUT_OPTION = typer.Option(
     Path("data/corporate_action_adjustment_comparison"),
     "--output-dir",
     help="Directory for provider-specific audits and comparison reports",
+)
+RESEARCH_INTEGRITY_OUTPUT_OPTION = typer.Option(
+    Path("data/research_integrity"),
+    "--output-dir",
+    help="Directory for the verdict summary.json",
 )
 
 def _read_symbols(path: Path) -> list[str]:
@@ -1154,6 +1164,51 @@ def audit_nse_cm_quality_command(
     )
     print(f"Integrity issues: {summary['integrity_issue_count']}")
     print(f"Reports: {output_dir}")
+
+
+@app.command("verify-research-integrity")
+def verify_research_integrity_command(
+    start: str = typer.Option(
+        "2025-12-18",
+        help="First after-close decision date in the real-data sample",
+    ),
+    end: str = typer.Option(
+        "2025-12-22",
+        help="Last after-close decision date in the real-data sample",
+    ),
+    status_file: Path = POINT_IN_TIME_STATUS_INPUT_OPTION,
+    actions_file: Path = ADJUSTED_RETURN_ACTIONS_OPTION,
+    resolutions_file: Path = ADJUSTED_RETURN_RESOLUTIONS_OPTION,
+    data_dir: Path = POINT_IN_TIME_DATA_DIR_OPTION,
+    archive_dir: Path = NSE_CM_ARCHIVE_DIR_OPTION,
+    output_dir: Path = RESEARCH_INTEGRITY_OUTPUT_OPTION,
+) -> None:
+    """Run the one-shot unit, provenance, rebuild, and action-boundary gate."""
+    try:
+        result = run_research_integrity_gate(
+            data_dir=data_dir,
+            archive_dir=archive_dir,
+            status_path=status_file,
+            actions_path=actions_file,
+            resolutions_path=resolutions_file,
+            output_dir=output_dir,
+            sample_start=date.fromisoformat(start),
+            sample_end=date.fromisoformat(end),
+        )
+    except (ResearchIntegrityError, ValueError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+    verdict = str(result["verdict"])
+    colour = "green" if verdict == "PASS" else "yellow" if verdict != VERDICT_FAIL else "red"
+    print(f"[bold {colour}]Verdict: {verdict}[/bold {colour}]")
+    for check in result["checks"]:
+        mark = "[green]PASS[/green]" if check["passed"] else "[red]FAIL[/red]"
+        if check["warning"]:
+            mark = "[yellow]WARN[/yellow]"
+        print(f"{mark} {check['name']}: {check['detail']}")
+    print(f"Report: {output_dir / 'summary.json'}")
+    if verdict == VERDICT_FAIL:
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":
