@@ -62,3 +62,30 @@ the existing unresolved/missing-bar/ready statuses.
   symbol/series matching is unambiguous.
 - The comparison measures coverage and status changes; it does not establish
   that a corporate-action event or price series is economically correct.
+
+
+## Event-scoped predecessor identity
+
+The ex-date identity resolution remains authoritative for the corporate-action
+event. The audit evaluates the two market-data legs separately:
+
+1. The ex-date row must match the resolved symbol, exact series and resolved
+   ISIN.
+2. A predecessor row with the same ISIN and series is eligible as before.
+3. A predecessor row with a different ISIN is eligible only when the
+   resolution for this specific event contains exactly one exchange instrument
+   ID, the exact ex-date Bhavcopy row confirms that ID, and the predecessor
+   Bhavcopy row has the same ID and series.
+4. A matching symbol, instrument name, nearby identity observation or
+   cross-series row is not sufficient evidence. If the event-scoped instrument
+   ID cannot be confirmed on both market rows, the different-ISIN predecessor
+   is not accepted.
+
+The audit reports `previous_bar_identity_match` separately from the overall
+market identity method. It also populates exact ex-date OHLCV and identity
+fields before evaluating predecessor availability, so a missing predecessor
+does not erase evidence that the ex-date row exists.
+
+This rule uses the instrument ID already retained in the exact-date identity
+resolution; it does not alter canonical corporate actions or identity
+resolution, infer validity intervals, or use nearest-date matching.
