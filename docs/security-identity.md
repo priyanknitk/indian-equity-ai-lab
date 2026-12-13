@@ -143,3 +143,59 @@ Neighboring observations and their calendar-day distances are diagnostic
 context only. They do not prove that a symbol/series/ISIN mapping was valid on
 the ex-date and are never used to change a resolution. The audit does not
 infer validity intervals, fill missing dates, or silently resolve actions.
+
+
+## Historical NSE MII snapshot batch import
+
+The single-snapshot importer remains available. For historical backfills, create
+a manifest that explicitly maps each local NSE CM MII export to its observation
+date. Do not infer the snapshot date from the filename or filesystem timestamp.
+
+Example `data/reference/nse_mii_manifest.csv`:
+
+```csv
+file_path,observation_date,source_url
+downloads/NSE_CM_MII_05022024.csv.gz,2024-02-05,https://www.nseindia.com/all-reports
+downloads/NSE_CM_MII_06022024.csv.gz,2024-02-06,https://www.nseindia.com/all-reports
+downloads/NSE_CM_MII_07022024.csv.gz,2024-02-07,https://www.nseindia.com/all-reports
+```
+
+Paths are relative to the manifest file. `source_url` is optional and defaults
+to the NSE All Reports page. Each file must be a locally downloaded CSV or
+CSV.GZ with the expected MII schema.
+
+Import the complete manifest:
+
+```bash
+uv run ieal import-nse-mii-snapshots \
+  --manifest data/reference/nse_mii_manifest.csv \
+  --identity-output data/reference/identity_observations.csv \
+  --status-output data/reference/security_status_observations.csv \
+  --summary data/reference/nse_mii_import_summary.json
+```
+
+The command writes combined identity and status observations plus a
+snapshot-by-snapshot import summary. It validates every file and explicit date
+before writing outputs. The import summary records snapshot dates, row counts,
+skipped rows, duplicate rows and warnings.
+
+## Audit MII coverage for corporate actions
+
+After importing snapshots, run an exact ex-date coverage audit:
+
+```bash
+uv run ieal audit-nse-mii-coverage \
+  --actions data/reference/corporate_actions.csv \
+  --identities data/reference/identity_observations.csv \
+  --output-dir data/nse_mii_coverage
+```
+
+Repeat `--identities` to combine multiple canonical identity CSVs. The audit
+writes one row per corporate action and a summary grouped by series and year.
+It distinguishes an absent MII snapshot date from a snapshot that exists but
+does not contain the action's exact symbol/series tuple. It also flags ISIN
+mismatches and conflicting exact-date MII observations.
+
+This is a coverage diagnostic, not a resolver. It does not use nearest dates,
+infer validity intervals, or change corporate-action resolutions. A current
+MII snapshot cannot establish historical identity.
