@@ -102,12 +102,13 @@ weekend sessions, and does not assume that every weekday was a trading day.
 The audit reports:
 
 - `calendar_days_from_previous_bar`: elapsed calendar days.
-- `nse_sessions_since_previous_bar`: published NSE CM sessions strictly after
+- `observed_nse_sessions_since_previous_bar`: published NSE CM sessions strictly after
   the predecessor date through and including the action ex-date.
-- `previous_bar_freshness_status`: `current`, `stale`, or `unavailable`.
+- `previous_bar_freshness_status`: `within_observed_limit`, `stale`, or `unavailable`.
 
-A predecessor is considered current only when it is separated from the ex-date
-by at most one published NSE CM session. A larger gap is classified as
+A predecessor is considered within the observed limit when no more than one
+locally represented published NSE CM session occurs after it through the
+ex-date. A larger observed gap is classified as
 `stale_previous_bar` when an exact ex-date market row exists. Its OHLCV and
 identity remain visible for diagnosis, but it is not used to calculate
 corporate-action price-ratio deviations. If the ex-date row is absent, the
@@ -115,7 +116,10 @@ event remains `missing_ex_date_bar`; freshness is still reported independently
 when a predecessor exists.
 
 The session count is based on the presence of the all-series date partitions,
-not on whether the particular security traded on each session. Therefore a
+not on whether the particular security traded on each session. It is an
+observed-session lower bound: if the local archive is incomplete, missing date
+partitions can undercount sessions, so `within_observed_limit` is not proof
+that the predecessor is the immediately preceding exchange session. Therefore a
 security with no bar on an intervening exchange session is correctly treated
 as having a stale predecessor. This is a freshness diagnostic, not evidence of
 delisting, suspension reason, or incorrect market data. Raw market data and
