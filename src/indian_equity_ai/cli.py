@@ -100,11 +100,15 @@ def reconcile(
     absolute_tolerance: float = typer.Option(0.01, help="Absolute price tolerance in INR"),
     relative_tolerance: float = typer.Option(1e-6, help="Relative price tolerance"),
     max_lag_days: int = typer.Option(4, help="Calendar-day lag allowed for freshness"),
+    start: str | None = typer.Option(None, help="Optional comparison start date YYYY-MM-DD"),
+    end: str | None = typer.Option(None, help="Optional comparison end date YYYY-MM-DD"),
 ) -> None:
     """Compare two local providers for coverage, OHLCV differences and freshness."""
     summary, _ = reconcile_providers(
         data_dir, left_provider, right_provider, output_dir,
         absolute_tolerance, relative_tolerance, max_lag_days,
+        date.fromisoformat(start) if start else None,
+        date.fromisoformat(end) if end else None,
     )
     print("[bold]Reconciliation[/bold]")
     print(f"Compared rows: {summary['compared_rows']}")
