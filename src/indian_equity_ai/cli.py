@@ -9,7 +9,7 @@ from pathlib import Path
 import typer
 from rich import print
 
-from indian_equity_ai.data_quality.reconciliation import reconcile_providers
+from indian_equity_ai.data_quality.nse_cm_audit import run_nse_cm_quality_audit\nfrom indian_equity_ai.data_quality.reconciliation import reconcile_providers
 from indian_equity_ai.ingestion.nse_bhavcopy import fetch_nse_bhavcopy
 from indian_equity_ai.ingestion.nse_calendar import is_nse_session_candidate
 from indian_equity_ai.ingestion.nse_cm import (
