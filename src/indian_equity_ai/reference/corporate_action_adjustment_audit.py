@@ -2,6 +2,7 @@
 
 import csv
 import json
+import math
 from pathlib import Path
 
 import polars as pl
@@ -27,7 +28,7 @@ def _number(value: object) -> float | None:
         result = float(value)
     except (TypeError, ValueError):
         return None
-    return result if result == result else None
+    return result if math.isfinite(result) else None
 
 
 def _load_symbol_bars(data_dir: Path, provider: str, symbol: str) -> pl.DataFrame | None:
