@@ -228,7 +228,6 @@ def test_all_series_audit_rejects_missing_action_isin_with_multiple_market_isins
     _write_all_series_day(tmp_path, "2024-01-02", [
         _all_series_row("2024-01-02", "NEW", "SM", "INE000B01000", 51.0),
     ])
-    event, resolution = _all_series_event_and_resolution(isin="", series="SM")
     event = CorporateAction(
         symbol="NEW", series="SM", action_type="split",
         ex_date=date(2024, 1, 2), source="NSE",
