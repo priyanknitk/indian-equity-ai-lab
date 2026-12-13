@@ -25,7 +25,16 @@ from indian_equity_ai.ingestion.pipeline import ingest_symbols
 from indian_equity_ai.ingestion.storage import write_symbol_dataset
 from indian_equity_ai.ingestion.tejhq import TejHQHistoricalProvider
 from indian_equity_ai.ingestion.upstox import UpstoxHistoricalProvider
+from indian_equity_ai.reference.corporate_action_resolution import (
+    build_corporate_action_resolution_summary,
+    resolve_corporate_action_identities,
+    write_corporate_action_resolution_csv,
+    write_corporate_action_resolution_summary,
+)
+from indian_equity_ai.reference.corporate_actions import read_corporate_actions_csv
 from indian_equity_ai.reference.security_identity import (
+    read_identity_observations_csv,
+    read_symbol_transitions_csv,
     write_identity_observations_csv,
     write_security_status_observations_csv,
     write_symbol_transitions_csv,
@@ -77,6 +86,32 @@ NSE_SYMBOL_CHANGE_OUTPUT_OPTION = typer.Option(
 MARKET_IDENTITY_OUTPUT_OPTION = typer.Option(
     Path("data/reference/market_identity_observations.csv"),
     help="Canonical identity-observation CSV",
+)
+
+CORPORATE_ACTIONS_RESOLUTION_INPUT_OPTION = typer.Option(
+    Path("data/reference/corporate_actions.csv"),
+    "--actions",
+    help="Canonical corporate-actions CSV",
+)
+IDENTITY_SNAPSHOT_INPUTS_OPTION = typer.Option(
+    [Path("data/reference/identity_observations.csv")],
+    "--identities",
+    help="Exact-date NSE MII identity-observation CSV; repeat for multiple snapshots",
+)
+MARKET_IDENTITY_INPUT_OPTION = typer.Option(
+    Path("data/reference/market_identity_observations.csv"),
+    "--market-identities",
+    help="Optional market-derived identity observations CSV",
+)
+SYMBOL_TRANSITIONS_INPUT_OPTION = typer.Option(
+    Path("data/reference/symbol_transitions.csv"),
+    "--transitions",
+    help="Optional explicit NSE symbol-transition CSV",
+)
+CORPORATE_ACTIONS_RESOLUTION_OUTPUT_OPTION = typer.Option(
+    Path("data/corporate_action_identity_audit"),
+    "--output-dir",
+    help="Directory for resolutions.csv and summary.json",
 )
 
 
@@ -297,6 +332,54 @@ def build_market_identity_observations_command(
     print(f"[bold green]Wrote:[/bold green] {len(observations)} observations")
     print(f"Rows lacking identity schema: {skipped_rows}")
     print(f"Output: {output}")
+
+
+
+@app.command("resolve-corporate-action-identities")
+def resolve_corporate_action_identities_command(
+    actions_file: Path = CORPORATE_ACTIONS_RESOLUTION_INPUT_OPTION,
+    identity_files: list[Path] = IDENTITY_SNAPSHOT_INPUTS_OPTION,
+    market_identity_file: Path | None = MARKET_IDENTITY_INPUT_OPTION,
+    transitions_file: Path | None = SYMBOL_TRANSITIONS_INPUT_OPTION,
+    output_dir: Path = CORPORATE_ACTIONS_RESOLUTION_OUTPUT_OPTION,
+) -> None:
+    """Resolve corporate actions from exact-date identity evidence, not OHLCV bars."""
+    if not actions_file.exists():
+        raise typer.BadParameter(f"Corporate-actions file not found: {actions_file}")
+    for path in identity_files:
+        if not path.exists():
+            raise typer.BadParameter(f"Identity-observations file not found: {path}")
+    if transitions_file is not None and not transitions_file.exists():
+        raise typer.BadParameter(f"Symbol-transitions file not found: {transitions_file}")
+
+    actions = read_corporate_actions_csv(actions_file)
+    observations = []
+    for path in identity_files:
+        observations.extend(read_identity_observations_csv(path))
+    if market_identity_file is not None and market_identity_file.exists():
+        observations.extend(read_identity_observations_csv(market_identity_file))
+    transitions = (
+        read_symbol_transitions_csv(transitions_file)
+        if transitions_file is not None else []
+    )
+    resolutions = resolve_corporate_action_identities(
+        actions, observations, transitions
+    )
+    summary = build_corporate_action_resolution_summary(resolutions)
+    write_corporate_action_resolution_csv(
+        resolutions, output_dir / "resolutions.csv"
+    )
+    write_corporate_action_resolution_summary(
+        summary, output_dir / "summary.json"
+    )
+    print("[bold]Corporate-action identity resolution[/bold]")
+    print(f"Total actions: {summary['total_actions']}")
+    print(f"Resolved: {summary['resolved_actions']}")
+    print(f"Unresolved: {summary['unresolved_actions']}")
+    for status, count in summary["status_counts"].items():
+        print(f"  {status}: {count}")
+    print(f"Detailed results: {output_dir / 'resolutions.csv'}")
+    print(f"Summary: {output_dir / 'summary.json'}")
 
 
 @app.command("reconcile")
