@@ -28,3 +28,8 @@ methodologies before they can affect returns.
 
 See [Security identity](security-identity.md) for the exact-date observation,
 security-status snapshot, transition, and resolver contracts.
+
+Point-in-time universe construction is a derived, policy-driven layer. It uses
+exact-date status evidence and keeps market availability and tradability
+separate from membership. See
+[Point-in-time investable universe](point-in-time-universe.md).
