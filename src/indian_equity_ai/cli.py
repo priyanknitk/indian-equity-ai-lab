@@ -57,6 +57,12 @@ from indian_equity_ai.reference.corporate_action_resolution import (
     write_corporate_action_resolution_summary,
 )
 from indian_equity_ai.reference.corporate_actions import read_corporate_actions_csv
+from indian_equity_ai.reference.point_in_time_universe import (
+    DEFAULT_SERIES,
+    UniversePolicy,
+    build_point_in_time_universe,
+    write_universe_summary,
+)
 from indian_equity_ai.reference.security_identity import (
     read_identity_observations_csv,
     read_symbol_transitions_csv,
@@ -240,6 +246,21 @@ CORPORATE_ACTION_ADJUSTMENT_OUTPUT_OPTION = typer.Option(
     Path("data/corporate_action_adjustment_audit"),
     "--output-dir",
     help="Directory for event-level CSV and summary.json",
+)
+POINT_IN_TIME_STATUS_INPUT_OPTION = typer.Option(
+    Path("data/reference/nse_mii_security_status_observations.csv"),
+    "--status-observations",
+    help="Canonical exact-date MII security-status CSV",
+)
+POINT_IN_TIME_DATA_DIR_OPTION = typer.Option(
+    Path("data/raw"),
+    "--data-dir",
+    help="Root containing provider=nse_cm_all_series daily Parquet",
+)
+POINT_IN_TIME_OUTPUT_OPTION = typer.Option(
+    Path("data/point_in_time_universe"),
+    "--output-dir",
+    help="Directory for date-partitioned membership Parquet and summary.json",
 )
 CORPORATE_ACTION_COMPARISON_OUTPUT_OPTION = typer.Option(
     Path("data/corporate_action_adjustment_comparison"),
@@ -754,6 +775,75 @@ def audit_corporate_action_adjustments_command(
     print(f"Detailed audit: {output_dir / 'corporate_action_adjustment_audit.csv'}")
     print(f"Summary: {output_dir / 'summary.json'}")
     print("[yellow]Price-ratio deviations are diagnostic only; no automatic corrections are made.[/yellow]")
+
+
+@app.command("build-point-in-time-universe")
+def build_point_in_time_universe_command(
+    start: str = typer.Option(..., help="First decision date (YYYY-MM-DD)"),
+    end: str = typer.Option(..., help="Last decision date (YYYY-MM-DD)"),
+    status_file: Path = POINT_IN_TIME_STATUS_INPUT_OPTION,
+    data_dir: Path = POINT_IN_TIME_DATA_DIR_OPTION,
+    output_dir: Path = POINT_IN_TIME_OUTPUT_OPTION,
+    series: str = typer.Option(
+        ",".join(DEFAULT_SERIES),
+        help="Comma-separated MII/Bhavcopy series policy",
+    ),
+    liquidity_lookback: int = typer.Option(
+        20, help="Observed market sessions available on or before decision date"
+    ),
+    min_price: float | None = typer.Option(
+        None, help="Optional minimum decision-date close"
+    ),
+    min_average_volume: float | None = typer.Option(
+        None, help="Optional minimum average volume over the lookback"
+    ),
+    min_average_turnover: float | None = typer.Option(
+        None, help="Optional minimum average traded value over the lookback"
+    ),
+    min_observations: int | None = typer.Option(
+        None, help="Optional minimum distinct market observation dates"
+    ),
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Replace existing universe files after explicit approval",
+    ),
+) -> None:
+    """Build after-close point-in-time universe evidence for next sessions."""
+    if not status_file.exists():
+        raise typer.BadParameter(
+            f"Security-status observations file not found: {status_file}"
+        )
+    if not data_dir.exists():
+        raise typer.BadParameter(f"Market data directory not found: {data_dir}")
+    try:
+        policy = UniversePolicy(
+            series=tuple(series.split(",")),
+            liquidity_lookback_sessions=liquidity_lookback,
+            min_price=min_price,
+            min_average_volume=min_average_volume,
+            min_average_turnover=min_average_turnover,
+            min_observations=min_observations,
+        )
+        result = build_point_in_time_universe(
+            status_file,
+            data_dir,
+            date.fromisoformat(start),
+            date.fromisoformat(end),
+            output_dir,
+            policy,
+            overwrite=overwrite,
+        )
+    except (ValueError, FileExistsError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    summary_path = output_dir / "summary.json"
+    write_universe_summary(result, summary_path)
+    print("[bold]Point-in-time universe build[/bold]")
+    print(f"Decision dates written: {result.summary['decision_dates_written']}")
+    print(f"Rows: {result.summary['rows']}")
+    print(f"Membership statuses: {result.summary['membership_status_counts']}")
+    print(f"Tradability statuses: {result.summary['tradability_status_counts']}")
+    print(f"Summary: {summary_path}")
 
 
 @app.command("compare-corporate-action-adjustments")
