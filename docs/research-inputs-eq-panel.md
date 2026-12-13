@@ -64,7 +64,8 @@ Dividends and every other action type remain outside this MVP.
 ## Outputs and reproducibility
 
 `eq_research_panel.parquet` is sorted deterministically by date, ISIN and
-series. `point_in_time_universe/` preserves exact-date membership evidence.
+series. `point_in_time_universe/` preserves exact-date membership evidence and
+SHA-256 hashes for each decision snapshot.
 `summary.json` records:
 
 - raw Parquet and manifest paths and SHA-256 hashes,

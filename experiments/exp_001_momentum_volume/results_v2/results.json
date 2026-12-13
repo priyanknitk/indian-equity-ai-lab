@@ -1,0 +1,249 @@
+{
+  "checks": {
+    "adjustment_rebased_rankings_match": true,
+    "all_filled_positions_have_complete_marks": true,
+    "feature_window_ends_at_decision_close": true,
+    "membership_read_from_exact_decision_snapshot_not_entry_rows": true,
+    "next_session_open_and_nonoverlapping_return_intervals": true,
+    "successor_exits_require_exact_pre_open_status_and_raw_identity": true
+  },
+  "confidence": {
+    "momentum_volume_vs_momentum_only": {
+      "ci_95": [
+        -0.010058346247381032,
+        0.004843516017462074
+      ],
+      "compounded_relative_return": -0.11001073052781093,
+      "geometric_relative_return_per_period": -0.0027710552593677674,
+      "periods": 42,
+      "relative_hit_rate": 0.47619047619047616
+    },
+    "momentum_volume_vs_niftybees_proxy": {
+      "ci_95": [
+        -0.02148900662134693,
+        -0.0005300107525265832
+      ],
+      "compounded_relative_return": -0.34712257592439166,
+      "geometric_relative_return_per_period": -0.010100215301818647,
+      "periods": 42,
+      "relative_hit_rate": 0.38095238095238093
+    }
+  },
+  "first_decision": "2026-02-02",
+  "first_open": "2026-02-03",
+  "folds": [
+    {
+      "decision_start": "2026-02-02",
+      "entry_open": "2026-02-03",
+      "exit_open": "2026-04-06",
+      "momentum_only": -0.13961784003177535,
+      "momentum_volume": -0.1655542402148502,
+      "niftybees_proxy": -0.1300128881651037,
+      "period_count": 8
+    },
+    {
+      "decision_start": "2026-04-02",
+      "entry_open": "2026-04-06",
+      "exit_open": "2026-06-04",
+      "momentum_only": 0.1348785430561834,
+      "momentum_volume": 0.0959720941906661,
+      "niftybees_proxy": 0.03887159533073947,
+      "period_count": 8
+    },
+    {
+      "decision_start": "2026-06-03",
+      "entry_open": "2026-06-04",
+      "exit_open": "2026-07-31",
+      "momentum_only": -0.045861132916766745,
+      "momentum_volume": -0.07178395534452431,
+      "niftybees_proxy": 0.03524476572156243,
+      "period_count": 8
+    },
+    {
+      "decision_start": "2026-07-30",
+      "entry_open": "2026-07-31",
+      "exit_open": "2026-09-28",
+      "momentum_only": 0.037194806941423186,
+      "momentum_volume": -0.02767126326887681,
+      "niftybees_proxy": -0.03404486251809036,
+      "period_count": 8
+    },
+    {
+      "decision_start": "2026-09-25",
+      "entry_open": "2026-09-28",
+      "exit_open": "2026-11-26",
+      "momentum_only": -0.25270385451746435,
+      "momentum_volume": -0.21756144103049102,
+      "niftybees_proxy": 0.10161429267013733,
+      "period_count": 8
+    },
+    {
+      "decision_start": "2026-11-25",
+      "entry_open": "2026-11-26",
+      "exit_open": "2026-12-10",
+      "momentum_only": 0.007620806196048102,
+      "momentum_volume": 0.002714502921987716,
+      "niftybees_proxy": -0.0037887596899223164,
+      "period_count": 2
+    }
+  ],
+  "holding_periods": 42,
+  "last_open": "2026-12-10",
+  "protocol": {
+    "bootstrap_block_periods": 4,
+    "bootstrap_min_periods": 12,
+    "bootstrap_samples": 5000,
+    "bootstrap_seed": 1001,
+    "cost_bps": 25,
+    "evaluation_start": "2026-02-02",
+    "exit_policy": "verified_eq_to_be",
+    "experiment_id": "EXP-001",
+    "fold_periods": 8,
+    "holding_sessions": 5,
+    "min_average_turnover_inr": 100000000,
+    "momentum_sessions": 20,
+    "panel_end": "2026-12-10",
+    "panel_start": "2025-12-18",
+    "positions": 10,
+    "protocol_version": 2,
+    "sensitivity_bps": [
+      0,
+      25,
+      50
+    ],
+    "volume_sessions": 20,
+    "volume_weight": 0.25
+  },
+  "return_sessions": 210,
+  "scenarios": {
+    "0": {
+      "momentum_only": {
+        "annualized_volatility": 0.3293671572475421,
+        "cagr": -0.12153285541510261,
+        "daily_hit_rate": 0.48095238095238096,
+        "fees": 0.0,
+        "max_drawdown": -0.2716048438094558,
+        "relative_to_proxy": -0.099513025418134,
+        "sharpe_zero_rf": -0.2291734490674783,
+        "successor_exits": 16,
+        "total_return": -0.10235502795100493,
+        "trades": 840,
+        "turnover": 83.93369370671255,
+        "unfilled_orders": 0
+      },
+      "momentum_volume": {
+        "annualized_volatility": 0.30047711035941316,
+        "cagr": -0.23618664486577767,
+        "daily_hit_rate": 0.48095238095238096,
+        "fees": 0.0,
+        "max_drawdown": -0.23885786380508078,
+        "relative_to_proxy": -0.19857625532266543,
+        "sharpe_zero_rf": -0.7459615046143173,
+        "successor_exits": 10,
+        "total_return": -0.20110560708073333,
+        "trades": 840,
+        "turnover": 83.79322505553934,
+        "unfilled_orders": 0
+      },
+      "niftybees_proxy": {
+        "annualized_volatility": 0.1645580116059186,
+        "cagr": -0.003786091171173789,
+        "daily_hit_rate": 0.5190476190476191,
+        "fees": 0.0,
+        "max_drawdown": -0.13348485362461304,
+        "sharpe_zero_rf": 0.05881408250668872,
+        "successor_exits": 0,
+        "total_return": -0.0031560728951027794,
+        "trades": 2,
+        "turnover": 1.996843927104897,
+        "unfilled_orders": 0
+      }
+    },
+    "25": {
+      "momentum_only": {
+        "annualized_volatility": 0.3289762154223172,
+        "cagr": -0.31721639276776714,
+        "daily_hit_rate": 0.45714285714285713,
+        "fees": 0.2093109568745949,
+        "max_drawdown": -0.3464546180303909,
+        "relative_to_proxy": -0.2664210159940473,
+        "sharpe_zero_rf": -0.9949407280392074,
+        "successor_exits": 16,
+        "total_return": -0.2723834455162404,
+        "trades": 840,
+        "turnover": 83.72438274983799,
+        "unfilled_orders": 0
+      },
+      "momentum_volume": {
+        "annualized_volatility": 0.29915382906827015,
+        "cagr": -0.4063304005329259,
+        "daily_hit_rate": 0.4666666666666667,
+        "fees": 0.20896066098638236,
+        "max_drawdown": -0.367006455866528,
+        "relative_to_proxy": -0.34712257592439166,
+        "sharpe_zero_rf": -1.5915111987705832,
+        "successor_exits": 10,
+        "total_return": -0.3524290742191277,
+        "trades": 840,
+        "turnover": 83.58426439455292,
+        "unfilled_orders": 0
+      },
+      "niftybees_proxy": {
+        "annualized_volatility": 0.16497575610582874,
+        "cagr": -0.009745490961985626,
+        "daily_hit_rate": 0.5190476190476191,
+        "fees": 0.004979660666097,
+        "max_drawdown": -0.13529374378557957,
+        "sharpe_zero_rf": 0.02271532521427378,
+        "successor_exits": 0,
+        "total_return": -0.008127863055227169,
+        "trades": 2,
+        "turnover": 1.9918642664388,
+        "unfilled_orders": 0
+      }
+    },
+    "50": {
+      "momentum_only": {
+        "annualized_volatility": 0.32969912660383716,
+        "cagr": -0.46931198435344257,
+        "daily_hit_rate": 0.4380952380952381,
+        "fees": 0.41758056570503777,
+        "max_drawdown": -0.4595461744681467,
+        "relative_to_proxy": -0.40239363593010546,
+        "sharpe_zero_rf": -1.7547134938907432,
+        "successor_exits": 16,
+        "total_return": -0.4102072901012924,
+        "trades": 840,
+        "turnover": 83.51611314100754,
+        "unfilled_orders": 0
+      },
+      "momentum_volume": {
+        "annualized_volatility": 0.2990777573784017,
+        "cagr": -0.5385751234304131,
+        "daily_hit_rate": 0.44761904761904764,
+        "fees": 0.4168817166942256,
+        "max_drawdown": -0.48247395480046396,
+        "relative_to_proxy": -0.4681367486095005,
+        "sharpe_zero_rf": -2.432305879031387,
+        "successor_exits": 10,
+        "total_return": -0.47509081697722355,
+        "trades": 840,
+        "turnover": 83.37634333884505,
+        "unfilled_orders": 0
+      },
+      "niftybees_proxy": {
+        "annualized_volatility": 0.1654791049290184,
+        "cagr": -0.015669315161172426,
+        "daily_hit_rate": 0.5190476190476191,
+        "fees": 0.00993454690101939,
+        "max_drawdown": -0.13744475437317694,
+        "sharpe_zero_rf": -0.013105357124924558,
+        "successor_exits": 0,
+        "total_return": -0.013074917940922526,
+        "trades": 2,
+        "turnover": 1.986909380203878,
+        "unfilled_orders": 0
+      }
+    }
+  }
+}

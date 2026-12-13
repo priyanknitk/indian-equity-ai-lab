@@ -5,8 +5,10 @@ import os
 import time
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Annotated
 
 import typer
+from polars.exceptions import PolarsError
 from rich import print
 
 from indian_equity_ai.data_quality.nse_cm_audit import run_nse_cm_quality_audit
@@ -1164,6 +1166,33 @@ def audit_nse_cm_quality_command(
     )
     print(f"Integrity issues: {summary['integrity_issue_count']}")
     print(f"Reports: {output_dir}")
+
+
+@app.command("run-exp-001")
+def run_exp_001_command(
+    panel_dir: Annotated[Path, typer.Option()] = Path("data/research_inputs/exp_001"),
+    config: Annotated[Path, typer.Option()] = Path("config/experiment_001.toml"),
+    output_dir: Annotated[Path, typer.Option()] = Path(
+        "experiments/exp_001_momentum_volume/results_v2"
+    ),
+    status_file: Path = POINT_IN_TIME_STATUS_INPUT_OPTION,
+    actions_file: Path = ADJUSTED_RETURN_ACTIONS_OPTION,
+    resolutions_file: Path = ADJUSTED_RETURN_RESOLUTIONS_OPTION,
+    data_dir: Path = POINT_IN_TIME_DATA_DIR_OPTION,
+    archive_dir: Path = NSE_CM_ARCHIVE_DIR_OPTION,
+) -> None:
+    """Run the integrity gate, replay EXP-001, and publish a fresh results bundle."""
+    from indian_equity_ai.research.experiment_001 import run_experiment
+
+    try:
+        result = run_experiment(
+            config, panel_dir, output_dir, data_dir=data_dir, archive_dir=archive_dir,
+            status_path=status_file, actions_path=actions_file, resolutions_path=resolutions_file,
+        )
+    except (OSError, ValueError, KeyError, TypeError, PolarsError) as exc:
+        typer.echo(f"EXP-001 aborted: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    print(f"EXP-001: {result['holding_periods']} periods; report: {output_dir / 'report.md'}")
 
 
 @app.command("verify-research-integrity")
