@@ -27,7 +27,7 @@ def test_bonus_adjustment_applies_only_before_ex_date():
     )
     assert factors[date(2024, 9, 25)] == Decimal("0.5")
     assert factors[date(2024, 9, 26)] == Decimal(1)
-    assert factors[date(2024, 9, 27)] == Decimal("1")
+    assert factors[date(2024, 9, 27)] == Decimal(1)
 
 
 def test_multiple_share_count_events_compound():
