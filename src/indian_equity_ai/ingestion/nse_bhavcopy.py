@@ -63,7 +63,9 @@ def fetch_nse_bhavcopy(trading_date: date, timeout: float = 45.0) -> pl.DataFram
             for column in ("open", "high", "low", "close")
         ],
         pl.col("volume").cast(pl.Int64, strict=False),
-    ).filter(pl.col("series") == "EQ").select(
+    ).filter(
+        (pl.col("series") == "EQ") & (pl.col("date") == trading_date)
+    ).select(
         "date", "symbol", "open", "high", "low", "close", "volume"
     ).drop_nulls().unique(subset=["date", "symbol"]).sort("symbol")
 
@@ -73,9 +75,8 @@ def fetch_nse_bhavcopy(trading_date: date, timeout: float = 45.0) -> pl.DataFram
     # allowing one anomalous security to invalidate the entire market file.
     valid = []
     for row in frame.iter_rows(named=True):
-        candidate = pl.DataFrame([row])
         try:
-            validate_ohlcv(candidate)
+            validate_ohlcv(pl.DataFrame([row]))
             valid.append(row)
         except ValueError:
             continue
