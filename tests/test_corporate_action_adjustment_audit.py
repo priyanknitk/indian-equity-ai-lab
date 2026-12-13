@@ -9,11 +9,9 @@ from indian_equity_ai.reference.corporate_action_adjustment_audit import (
 )
 from indian_equity_ai.reference.corporate_action_resolution import (
     CorporateActionIdentityResolution,
-)
-from indian_equity_ai.reference.corporate_actions import CorporateAction
-from indian_equity_ai.reference.corporate_action_resolution import (
     write_corporate_action_resolution_csv,
 )
+from indian_equity_ai.reference.corporate_actions import CorporateAction
 
 
 def test_audit_reports_expected_and_observed_price_scale_without_mutating_raw_bars(tmp_path):
