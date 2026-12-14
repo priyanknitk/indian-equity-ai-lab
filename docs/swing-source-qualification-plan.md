@@ -1,21 +1,27 @@
 # Swing source qualification and acquisition plan
 
-**Status:** Proposed acquisition checklist after approval of ST-D02--ST-D05.
-No scraper, feed subscription, payment or automated collection is authorized
-by this document.
+**Status:** Active functional checklist after approval of ST-D02--ST-D05.
+NSE website files are accepted as the authorized source for this project;
+publication/capture timing and content completeness must still be proved.
 
 ## Current outcome
 
-The local pilot audit remains `BLOCKED_NO_ESTIMATE`. Existing local data can
-support implementation and replay fixtures, but it lacks payload-level
-release/capture receipts, exact historical ordinary-share classification,
-open-effective restrictions/capacity and approved fee/benchmark evidence.
+The calendar gate is complete for the window `2026-11-11` through
+`2026-12-11`: 22 sessions, 9 documented closures, 22 matched local partitions,
+no calendar blockers. The generated inputs are
+[`config/swing-calendar-2026-11-11.json`](../config/swing-calendar-2026-11-11.json)
+and [`config/swing-calendar-2026-11-11.csv`](../config/swing-calendar-2026-11-11.csv).
+
+The scan still reports `BLOCKED_NO_ESTIMATE` because existing local data lacks
+payload-level release/capture receipts, exact historical ordinary-share
+classification, and for execution/evaluation also opening restrictions/capacity,
+dated fees/settlement and benchmark evidence.
 
 ## Qualification request
 
-Contact NSE Data & Analytics and NSE Indices about a written licensed research
-feed or data package. Request a sample and contractual confirmation before
-purchase or automation.
+Use official NSE website products or another NSE-originated delivery channel.
+Download and capture the exact payloads before the relevant cutoff, or retain
+an explicit official publication receipt that proves historical availability.
 
 | Need | Required product/sample detail | Acceptance evidence |
 | --- | --- | --- |
@@ -80,8 +86,8 @@ Before any scan is enabled, retain:
   and [total-return-index basis](https://www.nseindia.com/static/products-services/indices-total-returns-index):
   benchmark acquisition and definition leads.
 
-Public discoverability is not authorization. Until the minimum proof package
-is complete, use synthetic fixtures and local diagnostics only.
+Until the minimum functional proof package is complete, use synthetic fixtures
+and local diagnostics only.
 
 ## Generating the deterministic qualification package
 
