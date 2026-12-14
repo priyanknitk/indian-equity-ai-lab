@@ -188,6 +188,7 @@ def test_paired_returns_preserve_zero_days_and_compute_positive_interval():
     assert result.mean_daily_difference and result.mean_daily_difference > 0
     assert result.adverse_cost_difference and result.adverse_cost_difference > 0
     assert result.random_veto_difference is not None
+    assert 0 <= result.acceptance_rate <= 1
 
 
 def test_unknown_nav_and_incomplete_liquidation_are_not_estimable():

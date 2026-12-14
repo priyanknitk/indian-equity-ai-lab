@@ -122,6 +122,22 @@ def _trade_count(book: BookReplay) -> int:
     ) // 2
 
 
+def _acceptance_rate(replay: ReplayResult) -> Decimal:
+    total = 0
+    accepted = 0
+    for session in replay.sessions:
+        key = session.isoformat()
+        intents = replay.ai.decision_intents.get(key, ())
+        vetoes = replay.ai.risk_vetoes.get(key, ())
+        day_total = len(intents) + len(vetoes)
+        day_accepted = len(intents) + sum(
+            not veto.endswith(":ai_reject") for veto in vetoes
+        )
+        total += day_total
+        accepted += day_accepted
+    return Decimal(accepted) / Decimal(total) if total else Decimal(0)
+
+
 def _book_metrics(book: BookReplay) -> tuple[BookMetrics, list[Decimal]]:
     _, navs, exposures = _daily_series(book)
     returns = _returns(navs)
@@ -265,10 +281,9 @@ def evaluate_replay(
                 ai_exposure=ai_exposures[index + 1],
             ))
     decisions = {
-        decision
+        intent.decision_id
         for intents in replay.ai.decision_intents.values()
         for intent in intents
-        for decision in (intent.decision_id,)
     }
     if len(paired) + 1 < protocol.minimum_sessions:
         blocking.append("insufficient_sessions")
@@ -300,10 +315,7 @@ def evaluate_replay(
             mean_daily_difference=None,
             adverse_cost_difference=None,
             random_veto_difference=None,
-            acceptance_rate=Decimal(len(decisions)) / max(
-                1,
-                sum(len(intents) for intents in replay.baseline.decision_intents.values())
-            ),
+            acceptance_rate=_acceptance_rate(replay),
             promotion_eligible=False,
         )
     differences = [row.difference for row in paired]
@@ -340,9 +352,7 @@ def evaluate_replay(
         mean_daily_difference=mean_difference,
         adverse_cost_difference=adverse,
         random_veto_difference=random_veto,
-        acceptance_rate=Decimal(len(decisions)) / max(
-            1, sum(len(intents) for intents in replay.baseline.decision_intents.values())
-        ),
+        acceptance_rate=_acceptance_rate(replay),
         promotion_eligible=eligible,
     )
 
