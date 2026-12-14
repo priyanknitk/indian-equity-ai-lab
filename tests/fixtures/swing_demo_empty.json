@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "snapshot": {
+    "snapshot_id": "snapshot-empty-2025-01-10",
+    "session": "2025-01-10",
+    "cutoff": "2025-01-10T20:00:00+05:30",
+    "calendar_version": "synthetic-calendar-v1",
+    "source_hashes": [
+      "2222222222222222222222222222222222222222222222222222222222222222"
+    ],
+    "evidence_status": "complete",
+    "rejection_reasons": []
+  },
+  "next_session": "2025-01-13",
+  "candidates": [],
+  "reviews": [],
+  "holdings": [],
+  "prior_decisions": []
+}

@@ -95,8 +95,10 @@ from indian_equity_ai.reference.swing_preflight import (
     audit_swing_evidence,
     write_swing_evidence_audit,
 )
+from indian_equity_ai.swing.cli import app as swing_app
 
 app = typer.Typer(help="Indian Equity AI Lab research tools.")
+app.add_typer(swing_app, name="swing")
 INSTRUMENTS_OPTION = typer.Option(
     Path("config/instruments.csv"), help="CSV with symbol,instrument_key columns"
 )

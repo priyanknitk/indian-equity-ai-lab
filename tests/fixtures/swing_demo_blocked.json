@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "snapshot": {
+    "snapshot_id": "snapshot-blocked-2025-01-10",
+    "session": "2025-01-10",
+    "cutoff": "2025-01-10T20:00:00+05:30",
+    "calendar_version": "synthetic-calendar-v1",
+    "source_hashes": [
+      "3333333333333333333333333333333333333333333333333333333333333333"
+    ],
+    "evidence_status": "complete",
+    "rejection_reasons": []
+  },
+  "next_session": "2025-01-13",
+  "candidates": [
+    {
+      "candidate_id": "candidate-missing-review",
+      "snapshot_id": "snapshot-blocked-2025-01-10",
+      "identity": {
+        "exchange": "NSE",
+        "segment": "CM",
+        "isin": "INE000000004",
+        "series": "EQ",
+        "symbol": "BLOCKED",
+        "exchange_instrument_id": "100004"
+      },
+      "prior_range_high_paise": 10000,
+      "adjusted_close_paise": 10100,
+      "breakout_score": "0.01",
+      "trailing_turnover_inr": 100000000,
+      "rank": 1,
+      "evidence_ids": ["packet-blocked"]
+    }
+  ],
+  "reviews": [],
+  "holdings": [],
+  "prior_decisions": []
+}

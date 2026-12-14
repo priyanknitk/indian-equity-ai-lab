@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "snapshot": {
+    "snapshot_id": "snapshot-2025-01-10",
+    "session": "2025-01-10",
+    "cutoff": "2025-01-10T20:00:00+05:30",
+    "calendar_version": "synthetic-calendar-v1",
+    "source_hashes": [
+      "1111111111111111111111111111111111111111111111111111111111111111"
+    ],
+    "evidence_status": "complete",
+    "rejection_reasons": []
+  },
+  "next_session": "2025-01-13",
+  "candidates": [
+    {
+      "candidate_id": "candidate-alpha",
+      "snapshot_id": "snapshot-2025-01-10",
+      "identity": {
+        "exchange": "NSE",
+        "segment": "CM",
+        "isin": "INE000000001",
+        "series": "EQ",
+        "symbol": "ALPHA",
+        "exchange_instrument_id": "100001"
+      },
+      "prior_range_high_paise": 10000,
+      "adjusted_close_paise": 10200,
+      "breakout_score": "0.02",
+      "trailing_turnover_inr": 150000000,
+      "rank": 1,
+      "evidence_ids": ["packet-alpha-price", "packet-alpha-volume"]
+    },
+    {
+      "candidate_id": "candidate-beta",
+      "snapshot_id": "snapshot-2025-01-10",
+      "identity": {
+        "exchange": "NSE",
+        "segment": "CM",
+        "isin": "INE000000002",
+        "series": "EQ",
+        "symbol": "BETA",
+        "exchange_instrument_id": "100002"
+      },
+      "prior_range_high_paise": 20000,
+      "adjusted_close_paise": 20200,
+      "breakout_score": "0.01",
+      "trailing_turnover_inr": 125000000,
+      "rank": 2,
+      "evidence_ids": ["packet-beta-price", "packet-beta-volume"]
+    }
+  ],
+  "reviews": [
+    {
+      "decision_id": "decision-alpha-2025-01-10",
+      "candidate_id": "candidate-alpha",
+      "action": "accept",
+      "reason_codes": ["RANGE_BREAK_CONFIRMED"],
+      "thesis": "The supplied adjusted close cleared the supplied prior range high.",
+      "invalidation": "The next verified open is unavailable or contradicts the packet.",
+      "packet_ids": ["packet-alpha-price", "packet-alpha-volume"],
+      "reviewer_revision": "scripted-v1"
+    },
+    {
+      "decision_id": "decision-beta-2025-01-10",
+      "candidate_id": "candidate-beta",
+      "action": "reject",
+      "reason_codes": ["WEAK_BREAKOUT_DISTANCE"],
+      "thesis": "The supplied breakout distance is smaller than the scripted acceptance threshold.",
+      "invalidation": "No entry is proposed; a new snapshot is required for reconsideration.",
+      "packet_ids": ["packet-beta-price", "packet-beta-volume"],
+      "reviewer_revision": "scripted-v1"
+    }
+  ],
+  "holdings": [
+    {
+      "position_id": "position-gamma-1",
+      "decision_id": "decision-gamma-2025-01-03",
+      "identity": {
+        "exchange": "NSE",
+        "segment": "CM",
+        "isin": "INE000000003",
+        "series": "EQ",
+        "symbol": "GAMMA",
+        "exchange_instrument_id": "100003"
+      },
+      "quantity": 10,
+      "entry_session": "2025-01-06",
+      "due_exit_session": "2025-01-13",
+      "mark_status": "observed"
+    }
+  ],
+  "prior_decisions": [
+    {
+      "decision_id": "decision-gamma-2025-01-03",
+      "candidate_id": "candidate-gamma",
+      "review_session": "2025-01-03",
+      "original_action": "accept",
+      "status": "no_execution_evidence",
+      "note": "The decision is now reviewed as a held position; execution evidence is unavailable in this demo."
+    },
+    {
+      "decision_id": "decision-delta-2025-01-03",
+      "candidate_id": "candidate-delta",
+      "review_session": "2025-01-03",
+      "original_action": "reject",
+      "status": "rejected_as_recorded",
+      "note": "The recorded rejection is retained without reconstructing hindsight."
+    }
+  ]
+}
