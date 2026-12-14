@@ -6,7 +6,15 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -258,6 +266,106 @@ class ReviewResult(StrictRecord):
     telemetry: tuple[ReviewTelemetry, ...]
     accepted: int
     rejected: int
+
+
+class RiskPolicy(StrictRecord):
+    schema_version: Literal[1]
+    initial_cash_paise: Annotated[int, Field(gt=0)] = 100_000_000
+    maximum_positions: Annotated[int, Field(gt=0)] = 10
+    new_position_nav_fraction: Decimal = Decimal("0.10")
+    holding_sessions: Annotated[int, Field(gt=0)] = 5
+    settlement_sessions: Annotated[int, Field(gt=0)] = 1
+    adverse_entry_slippage_bps: Annotated[int, Field(ge=0)] = 0
+    adverse_exit_slippage_bps: Annotated[int, Field(ge=0)] = 0
+    fee_reserve_paise: Annotated[int, Field(ge=0)] = 0
+
+    @field_validator("new_position_nav_fraction")
+    @classmethod
+    def valid_nav_fraction(cls, value: Decimal) -> Decimal:
+        if not 0 < value <= 1:
+            raise ValueError("new position NAV fraction must be in (0, 1]")
+        return value
+
+
+class RiskCandidate(StrictRecord):
+    candidate: Candidate
+    decision_id: NonEmpty
+    decision_close_paise: Annotated[int, Field(gt=0)]
+    lot_size: Annotated[int, Field(gt=0)]
+
+
+class OpenQuote(StrictRecord):
+    identity: Identity
+    observed_at: AwareDatetime
+    session: date
+    raw_open_paise: Annotated[int, Field(gt=0)]
+    available_quantity: Annotated[int, Field(ge=0)]
+    lot_size: Annotated[int, Field(gt=0)]
+    tick_paise: Annotated[int, Field(gt=0)]
+    entry_fee_paise: Annotated[int, Field(ge=0)]
+    exit_fee_paise: Annotated[int, Field(ge=0)]
+    tradability_status: Literal["verified", "restricted", "unknown"]
+    opening_capacity_status: Literal["verified", "unknown"]
+    evidence_ids: tuple[NonEmpty, ...]
+
+    @model_validator(mode="after")
+    def valid_market_quote(self):
+        if self.raw_open_paise % self.tick_paise:
+            raise ValueError("raw open must be aligned to the supplied tick")
+        if (
+            self.tradability_status == "verified"
+            or self.opening_capacity_status == "verified"
+        ) and not self.evidence_ids:
+            raise ValueError("verified open evidence requires evidence IDs")
+        return self
+
+
+class PositionLot(StrictRecord):
+    lot_id: NonEmpty
+    decision_id: NonEmpty
+    identity: Identity
+    quantity: Annotated[int, Field(gt=0)]
+    entry_session: date
+    due_session: date
+    cost_basis_paise: Annotated[int, Field(gt=0)]
+    policy_hash: Digest
+    entry_event_id: NonEmpty
+
+
+class Receivable(StrictRecord):
+    receivable_id: NonEmpty
+    identity: Identity
+    amount_paise: Annotated[int, Field(gt=0)]
+    settle_session: date
+    source_event_id: NonEmpty
+
+
+class BookState(StrictRecord):
+    schema_version: Literal[1]
+    book: NonEmpty
+    policy_hash: Digest
+    session: date | None
+    available_cash_paise: Annotated[int, Field(ge=0)]
+    receivables: tuple[Receivable, ...] = ()
+    positions: tuple[PositionLot, ...] = ()
+    marks: dict[str, Annotated[int, Field(gt=0)]] = Field(default_factory=dict)
+    event_ids: tuple[NonEmpty, ...] = ()
+    last_event_sequence: Annotated[int, Field(ge=0)] = 0
+
+
+class LedgerEvent(StrictRecord):
+    event: Event
+    resulting_available_cash_paise: Annotated[int, Field(ge=0)]
+    resulting_unsettled_cash_paise: Annotated[int, Field(ge=0)]
+    resulting_quantity: Annotated[int, Field(ge=0)]
+    disposition: Literal["filled", "not_filled", "pending", "applied", "blocked"]
+
+
+class SessionTransition(StrictRecord):
+    state: BookState
+    events: tuple[LedgerEvent, ...]
+    blockers: tuple[NonEmpty, ...]
+    nav_paise: int | None
 
 
 def canonical_hash(record: BaseModel) -> str:
