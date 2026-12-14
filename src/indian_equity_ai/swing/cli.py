@@ -19,6 +19,13 @@ from indian_equity_ai.swing.daily import (
     load_demo_input,
     render_daily_report,
 )
+from indian_equity_ai.swing.evaluate import (
+    EvaluationError,
+    evaluate_replay,
+    load_protocol,
+    load_replay_result,
+    write_evaluation,
+)
 from indian_equity_ai.swing.replay_io import write_replay_result
 from indian_equity_ai.swing.reviewer import (
     RecordedReviewer,
@@ -66,6 +73,14 @@ REPLAY_REVIEWER_OPTION = typer.Option(
     "recorded",
     "--reviewer",
     help="Offline fixture-backed reviewer; only 'recorded' is accepted",
+)
+EVALUATE_REPLAY_OPTION = typer.Option(..., "--replay", help="Completed replay.json")
+EVALUATE_PROTOCOL_OPTION = typer.Option(
+    ..., "--protocol", help="Frozen JSON evaluation protocol"
+)
+EVALUATE_OUTPUT_OPTION = typer.Option(..., "--output-dir")
+MODEL_COSTS_OPTION = typer.Option(
+    None, "--model-costs", help="JSON integer paise cost grid aligned to paired days"
 )
 REVIEWER_OPTION = typer.Option(
     "recorded",
@@ -236,5 +251,37 @@ def replay(
     typer.echo(
         f"Swing replay: {result.run_status}; "
         f"state-chain={result.state_hashes['chain']}"
+    )
+    typer.echo(f"Report: {report}")
+
+
+@app.command("evaluate")
+def evaluate(
+    replay_path: Path = EVALUATE_REPLAY_OPTION,
+    protocol_path: Path = EVALUATE_PROTOCOL_OPTION,
+    output_dir: Path = EVALUATE_OUTPUT_OPTION,
+    model_costs: Path | None = MODEL_COSTS_OPTION,
+) -> None:
+    """Evaluate a frozen paired replay without changing or promoting it."""
+    try:
+        replay_result = load_replay_result(replay_path)
+        protocol = load_protocol(protocol_path, replay_result)
+        costs = None
+        if model_costs is not None:
+            payload = json.loads(model_costs.read_text(encoding="utf-8"))
+            if (
+                not isinstance(payload, list)
+                or any(type(value) is not int or value < 0 for value in payload)
+            ):
+                raise EvaluationError("Model cost grid must be a JSON array of paise integers")
+            costs = tuple(payload)
+        result = evaluate_replay(replay_result, protocol, ai_cost_paise=costs)
+        report = write_evaluation(result, output_dir)
+    except (EvaluationError, OSError, ValueError, TypeError, KeyError) as exc:
+        typer.echo(f"Swing evaluation blocked: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(
+        f"Swing evaluation: {result.status}; "
+        f"promotion-eligible={str(result.promotion_eligible).lower()}"
     )
     typer.echo(f"Report: {report}")

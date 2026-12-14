@@ -407,6 +407,86 @@ class ReplayResult(StrictRecord):
     run_status: Literal["REPLAY_COMPLETE"]
 
 
+class EvaluationProtocol(StrictRecord):
+    schema_version: Literal[1]
+    protocol_id: NonEmpty
+    starts_on: date
+    ends_on: date
+    minimum_sessions: Annotated[int, Field(gt=1)] = 20
+    minimum_distinct_decisions: Annotated[int, Field(ge=1)] = 5
+    minimum_closed_trades: Annotated[int, Field(ge=1)] = 5
+    block_size: Annotated[int, Field(gt=0)] = 20
+    bootstrap_draws: Annotated[int, Field(gt=0)] = 5_000
+    random_seed: Annotated[int, Field(ge=0)] = 20251214
+    maximum_drawdown: Decimal = Decimal("0.20")
+    adverse_cost_bps: Annotated[int, Field(ge=0)] = 50
+    require_complete_liquidation: bool = True
+    frozen_replay_chain: Digest
+
+    @model_validator(mode="after")
+    def valid_protocol(self):
+        if self.starts_on > self.ends_on:
+            raise ValueError("evaluation start must not follow end")
+        if self.block_size > self.minimum_sessions:
+            raise ValueError("bootstrap block size cannot exceed the minimum sample")
+        if not 0 < self.maximum_drawdown <= 1:
+            raise ValueError("maximum drawdown must be in (0, 1]")
+        return self
+
+
+class PairedReturn(StrictRecord):
+    session: date
+    baseline_return: Decimal
+    ai_gross_return: Decimal
+    ai_model_cost_return: Decimal
+    ai_net_return: Decimal
+    difference: Decimal
+    baseline_exposure: Decimal
+    ai_exposure: Decimal
+
+
+class BootstrapSummary(StrictRecord):
+    method: Literal["paired_moving_block"]
+    seed: int
+    block_size: int
+    draws: int
+    point_estimate: Decimal
+    lower_95: Decimal
+    upper_95: Decimal
+
+
+class BookMetrics(StrictRecord):
+    book: Literal["baseline", "ai"]
+    compounded_return: Decimal | None
+    maximum_drawdown: Decimal | None
+    exposure_mean: Decimal | None
+    trade_count: int
+    terminal_nav_paise: int | None
+
+
+class EvaluationResult(StrictRecord):
+    schema_version: Literal[1]
+    protocol: EvaluationProtocol
+    protocol_hash: Digest
+    replay_chain: Digest
+    status: Literal[
+        "NOT_ESTIMABLE",
+        "INCONCLUSIVE",
+        "POSITIVE_RESULT",
+        "NEGATIVE_RESULT",
+    ]
+    blocking_reasons: tuple[NonEmpty, ...]
+    paired_returns: tuple[PairedReturn, ...]
+    bootstrap: BootstrapSummary | None
+    baseline: BookMetrics
+    ai: BookMetrics
+    mean_daily_difference: Decimal | None
+    adverse_cost_difference: Decimal | None
+    random_veto_difference: Decimal | None
+    acceptance_rate: Decimal
+    promotion_eligible: bool
+
+
 def canonical_hash(record: BaseModel) -> str:
     """Hash a model's canonical JSON without paths or volatile runtime metadata."""
     payload = json.dumps(
