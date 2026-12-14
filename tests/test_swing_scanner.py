@@ -1,0 +1,380 @@
+import csv
+import hashlib
+import json
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import polars as pl
+import pytest
+from typer.testing import CliRunner
+
+from indian_equity_ai.cli import app
+from indian_equity_ai.reference.corporate_actions import read_corporate_actions_csv
+from indian_equity_ai.swing.scanner import scan_as_of
+from indian_equity_ai.swing.snapshot import SnapshotBlocked
+
+AS_OF = date(2025, 1, 30)
+NEXT = date(2025, 1, 31)
+CUTOFF = datetime.fromisoformat("2025-01-30T20:00:00+05:30")
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _sessions() -> list[date]:
+    rows = []
+    day = date(2025, 1, 2)
+    while len(rows) < 21:
+        if day.weekday() < 5:
+            rows.append(day)
+        day += timedelta(days=1)
+    return rows
+
+
+def _write_calendar(root: Path) -> Path:
+    path = root / "calendar.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["date", "kind", "open_at", "close_at", "cutoff_at", "source_ref"])
+        first = date(2025, 1, 2)
+        day = first
+        while day <= NEXT:
+            if day in _sessions() or day == NEXT:
+                writer.writerow([
+                    day.isoformat(),
+                    "regular",
+                    f"{day.isoformat()}T09:15+05:30",
+                    f"{day.isoformat()}T15:30+05:30",
+                    f"{day.isoformat()}T20:00+05:30",
+                    "fixture:calendar-v1",
+                ])
+            else:
+                writer.writerow([day.isoformat(), "closed", "", "", "", "fixture:calendar-v1"])
+            day += timedelta(days=1)
+    return path
+
+
+def _write_status(root: Path) -> Path:
+    path = root / "status.csv"
+    members = [
+        ("ALPHA", "INE000000001", "100001"),
+        ("BETA", "INE000000002", "100002"),
+        ("DELTA", "INE000000003", "100003"),
+        ("EPSILON", "INE000000004", "100004"),
+        ("REUSE", "INE000000005", "100005"),
+        ("ZETA", "INE000000006", "100006"),
+    ]
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow([
+            "observation_date", "exchange", "segment", "symbol", "series", "isin",
+            "exchange_instrument_id", "instrument_name", "normal_market_status",
+            "normal_market_eligibility", "deletion_flag", "source", "source_url",
+        ])
+        for symbol, isin, instrument in members:
+            writer.writerow([
+                AS_OF.isoformat(), "NSE", "CM", symbol, "EQ", isin, instrument,
+                symbol, "6", "1", "N", "MII", "fixture:mii",
+            ])
+    return path
+
+
+def _write_classes(root: Path) -> Path:
+    path = root / "classes.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow([
+            "observation_date", "exchange", "segment", "isin", "series",
+            "exchange_instrument_id", "instrument_class",
+        ])
+        for index, instrument in enumerate(
+            ("100001", "100002", "100003", "100004", "100005", "100006"), start=1
+        ):
+            if instrument == "100006":
+                continue
+            writer.writerow([
+                AS_OF.isoformat(), "NSE", "CM", f"INE00000000{index}", "EQ",
+                instrument, "ordinary_share",
+            ])
+    return path
+
+
+def _partition(root: Path, day: date, *, shuffle: bool = False) -> Path:
+    path = (
+        root / "provider=nse_cm_all_series" / "interval=1d"
+        / f"year={day.year}" / f"date={day.isoformat()}.parquet"
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for index, (symbol, isin, instrument) in enumerate([
+        ("ALPHA", "INE000000001", "100001"),
+        ("BETA", "INE000000002", "100002"),
+        ("DELTA", "INE000000003", "100003"),
+        ("EPSILON", "INE000000004", "100004"),
+        ("REUSE", "INE000000005", "100005"),
+        ("ZETA", "INE000000006", "100006"),
+    ], start=1):
+        if day == AS_OF and symbol == "DELTA":
+            series = "BE"
+        else:
+            series = "EQ"
+        if symbol == "REUSE" and day != AS_OF:
+            observed_symbol = "OLDNAME"
+        else:
+            observed_symbol = symbol
+        breakout = symbol in {"ALPHA", "EPSILON"}
+        close = 101.0 if day == AS_OF and breakout else 100.0
+        high = close
+        material = f"{day}|{symbol}|{index}"
+        rows.append({
+            "date": day,
+            "symbol": observed_symbol,
+            "series": series,
+            "isin": isin,
+            "exchange_instrument_id": instrument,
+            "session_id": f"fixture:{day.isoformat()}",
+            "open": 99.0,
+            "high": high,
+            "low": 98.0,
+            "close": close,
+            "volume": 1_000,
+            "turnover": 100_000_000.0,
+            "source_row_sha256": hashlib.sha256(material.encode()).hexdigest(),
+        })
+    if shuffle:
+        rows.reverse()
+    pl.DataFrame(rows).write_parquet(path)
+    return path
+
+
+def _write_actions(root: Path) -> tuple[Path, Path]:
+    actions = root / "actions.csv"
+    actions.write_text(
+        "symbol,series,isin,action_type,ex_date,source,announcement_date,record_date,"
+        "shares_per_old_share,cash_amount,purpose,source_url,retrieved_on\n"
+    )
+    resolutions = root / "resolutions.csv"
+    resolutions.write_text(
+        "event_id,symbol,resolved_symbol,series,isin,action_type,ex_date,"
+        "resolution_status,reason,evidence_sources,evidence_source_urls,"
+        "exchange_instrument_ids\n"
+    )
+    return actions, resolutions
+
+
+def _write_evidence(
+    root: Path,
+    status: Path,
+    classes: Path,
+    actions: Path,
+    as_of_partition: Path,
+) -> Path:
+    versions = []
+    for kind, artifact in [
+        ("mii", status),
+        ("bhavcopy", as_of_partition),
+        ("instrument_class", classes),
+        ("corporate_actions", actions),
+    ]:
+        versions.append({
+            "kind": kind,
+            "session": AS_OF.isoformat(),
+            "source": f"fixture:{kind}",
+            "artifact": artifact.relative_to(root).as_posix(),
+            "sha256": _sha(artifact),
+            "publication": {
+                "at": CUTOFF.isoformat(),
+                "ref": f"fixture:{kind}:release",
+            },
+        })
+    path = root / "evidence.json"
+    path.write_text(json.dumps({"schema_version": 1, "versions": versions}))
+    return path
+
+
+@pytest.fixture
+def scanner_inputs(tmp_path):
+    calendar = _write_calendar(tmp_path)
+    status = _write_status(tmp_path)
+    classes = _write_classes(tmp_path)
+    actions, resolutions = _write_actions(tmp_path)
+    partitions = [_partition(tmp_path, day) for day in _sessions()]
+    evidence = _write_evidence(tmp_path, status, classes, actions, partitions[-1])
+    return {
+        "as_of": AS_OF,
+        "data_dir": tmp_path,
+        "status_file": status,
+        "calendar_file": calendar,
+        "evidence_file": evidence,
+        "instrument_class_file": classes,
+        "actions_file": actions,
+        "resolutions_file": resolutions,
+    }
+
+
+def test_scan_boundary_ranking_and_exclusion_funnel(scanner_inputs):
+    result = scan_as_of(**scanner_inputs)
+
+    assert result.coverage_funnel == {
+        "membership": 6,
+        "eligible": 6,
+        "classified": 5,
+        "complete_window": 3,
+        "liquid": 3,
+        "breakout": 2,
+        "shortlisted": 2,
+    }
+    assert [candidate.identity.symbol for candidate in result.candidates] == [
+        "ALPHA", "EPSILON",
+    ]
+    candidate = result.candidates[0]
+    assert candidate.prior_range_high_paise == 10_000
+    assert candidate.adjusted_close_paise == 10_100
+    assert candidate.raw_reference_close_paise == 10_100
+    assert candidate.evidence_ids == tuple(sorted(
+        candidate.evidence_ids,
+        key=lambda item: candidate.evidence_ids.index(item),
+    ))
+    reasons = {
+        row.symbol: set(row.reasons) for row in result.exclusions
+    }
+    assert "not_strict_breakout" in reasons["BETA"]
+    assert "missing_bar" in reasons["DELTA"]
+    assert "not_qualified_ordinary_share" in reasons["ZETA"]
+    assert "identity_symbol_changed_without_scan_transition" in reasons["REUSE"]
+
+
+def test_future_partition_mutation_and_input_order_do_not_change_scan(scanner_inputs):
+    before = scan_as_of(**scanner_inputs)
+    future = _partition(Path(scanner_inputs["data_dir"]), NEXT)
+    future.write_bytes(future.read_bytes() + b"future-change")
+    after = scan_as_of(**scanner_inputs)
+
+    assert before.model_dump() == after.model_dump()
+
+    day = _sessions()[-2]
+    _partition(Path(scanner_inputs["data_dir"]), day, shuffle=True)
+    shuffled = scan_as_of(**scanner_inputs)
+    assert [
+        (row.candidate_id, row.model_dump()) for row in shuffled.candidates
+    ] == [(row.candidate_id, row.model_dump()) for row in before.candidates]
+
+    current = _partition(Path(scanner_inputs["data_dir"]), AS_OF, shuffle=True)
+    _write_evidence(
+        Path(scanner_inputs["data_dir"]),
+        Path(scanner_inputs["status_file"]),
+        Path(scanner_inputs["instrument_class_file"]),
+        Path(scanner_inputs["actions_file"]),
+        current,
+    )
+    current_shuffled = scan_as_of(**scanner_inputs)
+    assert current_shuffled.snapshot.snapshot_id == before.snapshot.snapshot_id
+    assert [row.model_dump() for row in current_shuffled.candidates] == [
+        row.model_dump() for row in before.candidates
+    ]
+
+
+def test_missing_or_late_essential_evidence_blocks(scanner_inputs, tmp_path):
+    missing = dict(scanner_inputs)
+    missing["evidence_file"] = tmp_path / "missing.json"
+    with pytest.raises(OSError):
+        scan_as_of(**missing)
+
+    payload = json.loads(Path(scanner_inputs["evidence_file"]).read_text())
+    for row in payload["versions"]:
+        if row["kind"] == "bhavcopy":
+            row["publication"]["at"] = "2025-01-30T20:01:00+05:30"
+    late = tmp_path / "late.json"
+    late.write_text(json.dumps(payload))
+    blocked = dict(scanner_inputs)
+    blocked["evidence_file"] = late
+    with pytest.raises(SnapshotBlocked, match="bhavcopy"):
+        scan_as_of(**blocked)
+
+
+def test_split_adjustment_uses_only_resolved_actions_known_by_cutoff(scanner_inputs):
+    actions = Path(scanner_inputs["actions_file"])
+    resolutions = Path(scanner_inputs["resolutions_file"])
+    partition = (
+        Path(scanner_inputs["data_dir"])
+        / "provider=nse_cm_all_series"
+        / "interval=1d"
+        / "year=2025"
+        / "date=2025-01-30.parquet"
+    )
+    frame = pl.read_parquet(partition)
+    frame = frame.with_columns(
+        pl.when(pl.col("symbol") == "ALPHA")
+        .then(pl.lit(60.0))
+        .otherwise(pl.col("close"))
+        .alias("close"),
+        pl.when(pl.col("symbol") == "ALPHA")
+        .then(pl.lit(60.0))
+        .otherwise(pl.col("high"))
+        .alias("high"),
+        pl.when(pl.col("symbol") == "ALPHA")
+        .then(pl.lit(59.0))
+        .otherwise(pl.col("open"))
+        .alias("open"),
+        pl.when(pl.col("symbol") == "ALPHA")
+        .then(pl.lit(58.0))
+        .otherwise(pl.col("low"))
+        .alias("low"),
+    )
+    frame.write_parquet(partition)
+    actions.write_text(
+        "symbol,series,isin,action_type,ex_date,source,announcement_date,record_date,"
+        "shares_per_old_share,cash_amount,purpose,source_url,retrieved_on\n"
+        "ALPHA,EQ,INE000000001,split,2025-01-30,fixture:actions,"
+        "2025-01-01,,2.0,,one-for-two,fixture:action,\n"
+    )
+    action = read_corporate_actions_csv(actions)[0]
+    resolutions.write_text(
+        "event_id,symbol,resolved_symbol,series,isin,action_type,ex_date,"
+        "resolution_status,reason,evidence_sources,evidence_source_urls,"
+        "exchange_instrument_ids\n"
+        f"{action.event_id},ALPHA,ALPHA,EQ,INE000000001,split,2025-01-30,"
+        "resolved_from_exact_identity_observation,fixture,identity,fixture:action,100001\n"
+    )
+    _write_evidence(
+        Path(scanner_inputs["data_dir"]),
+        Path(scanner_inputs["status_file"]),
+        Path(scanner_inputs["instrument_class_file"]),
+        actions,
+        partition,
+    )
+
+    result = scan_as_of(**scanner_inputs)
+    alpha = next(row for row in result.candidates if row.identity.symbol == "ALPHA")
+    assert alpha.prior_range_high_paise == 5_000
+    assert alpha.adjusted_close_paise == 6_000
+    assert alpha.raw_reference_close_paise == 6_000
+
+
+def test_cli_publishes_deterministic_parquet_bundle(scanner_inputs, tmp_path):
+    inputs = scanner_inputs
+    outputs = [tmp_path / "scan-one", tmp_path / "scan-two"]
+    runner = CliRunner()
+    args = [
+        "swing", "scan",
+        "--as-of", AS_OF.isoformat(),
+        "--data-dir", str(inputs["data_dir"]),
+        "--status-observations", str(inputs["status_file"]),
+        "--calendar-file", str(inputs["calendar_file"]),
+        "--evidence-file", str(inputs["evidence_file"]),
+        "--instrument-class-file", str(inputs["instrument_class_file"]),
+        "--actions-file", str(inputs["actions_file"]),
+        "--resolutions-file", str(inputs["resolutions_file"]),
+    ]
+
+    for output in outputs:
+        run = runner.invoke(app, [*args, "--output-dir", str(output)])
+        assert run.exit_code == 0, run.output
+        assert "Swing scan:" in run.output
+
+    for name in ("candidates.parquet", "exclusions.parquet", "report.md"):
+        assert (outputs[0] / name).read_bytes() == (outputs[1] / name).read_bytes()
+    assert json.loads((outputs[0] / "manifest.json").read_text())["status"] == (
+        "DIAGNOSTIC_SCAN"
+    )

@@ -25,6 +25,7 @@
         "exchange_instrument_id": "100001"
       },
       "prior_range_high_paise": 10000,
+      "raw_reference_close_paise": 10200,
       "adjusted_close_paise": 10200,
       "breakout_score": "0.02",
       "trailing_turnover_inr": 150000000,
@@ -43,6 +44,7 @@
         "exchange_instrument_id": "100002"
       },
       "prior_range_high_paise": 20000,
+      "raw_reference_close_paise": 20200,
       "adjusted_close_paise": 20200,
       "breakout_score": "0.01",
       "trailing_turnover_inr": 125000000,

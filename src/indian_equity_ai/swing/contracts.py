@@ -33,6 +33,7 @@ class Snapshot(StrictRecord):
     cutoff: AwareDatetime
     calendar_version: NonEmpty
     source_hashes: tuple[Digest, ...]
+    evidence_version_hashes: dict[str, Digest] = Field(default_factory=dict)
     evidence_status: Literal["complete", "incomplete"]
     rejection_reasons: tuple[NonEmpty, ...] = ()
 
@@ -49,6 +50,7 @@ class Candidate(StrictRecord):
     snapshot_id: NonEmpty
     identity: Identity
     prior_range_high_paise: Annotated[int, Field(gt=0)]
+    raw_reference_close_paise: Annotated[int, Field(gt=0)]
     adjusted_close_paise: Annotated[int, Field(gt=0)]
     breakout_score: Decimal
     trailing_turnover_inr: Annotated[int, Field(gt=0)]
@@ -165,6 +167,31 @@ class DemoInput(StrictRecord):
     reviews: tuple[Review, ...]
     holdings: tuple[Holding, ...] = ()
     prior_decisions: tuple[PriorDecision, ...] = ()
+
+
+class ScanPolicy(StrictRecord):
+    schema_version: Literal[1]
+    series: Literal["EQ"] = "EQ"
+    range_sessions: Literal[20] = 20
+    minimum_turnover_inr: Annotated[int, Field(gt=0)] = 100_000_000
+    maximum_shortlist: Annotated[int, Field(gt=0, le=100)] = 30
+
+
+class CandidateExclusion(StrictRecord):
+    canonical_identity: NonEmpty
+    symbol: str = ""
+    reasons: tuple[NonEmpty, ...]
+
+
+class ScanResult(StrictRecord):
+    schema_version: Literal[1]
+    snapshot: Snapshot
+    next_session: date
+    policy: ScanPolicy
+    candidates: tuple[Candidate, ...]
+    exclusions: tuple[CandidateExclusion, ...]
+    coverage_funnel: dict[str, int]
+    run_status: Literal["DIAGNOSTIC_SCAN"]
 
 
 def canonical_hash(record: BaseModel) -> str:

@@ -1,12 +1,15 @@
 """Typer commands for the offline swing demo."""
 
+import csv
 import hashlib
 import json
 import shutil
 import tempfile
+from datetime import date
 from pathlib import Path
 
 import typer
+from polars.exceptions import PolarsError
 
 from indian_equity_ai.swing.daily import (
     DemoInputError,
@@ -14,6 +17,8 @@ from indian_equity_ai.swing.daily import (
     load_demo_input,
     render_daily_report,
 )
+from indian_equity_ai.swing.scanner import scan_as_of, write_scan_result
+from indian_equity_ai.swing.snapshot import SnapshotBlocked
 
 app = typer.Typer(help="Offline swing decision demonstrations and validation.")
 DEFAULT_FIXTURE = Path(__file__).with_name("fixtures") / "demo.json"
@@ -22,6 +27,26 @@ FIXTURE_OPTION = typer.Option(
     DEFAULT_FIXTURE,
     "--fixture",
     help="Strict synthetic demo fixture; defaults to the packaged fixture",
+)
+DATA_DIR_OPTION = typer.Option(Path("data/raw"), "--data-dir")
+STATUS_OPTION = typer.Option(
+    Path("data/reference/nse_mii_security_status_observations.csv"),
+    "--status-observations",
+)
+CALENDAR_OPTION = typer.Option(..., "--calendar-file")
+EVIDENCE_OPTION = typer.Option(..., "--evidence-file")
+CLASS_OPTION = typer.Option(..., "--instrument-class-file")
+ACTIONS_OPTION = typer.Option(Path("data/reference/corporate_actions.csv"), "--actions-file")
+RESOLUTIONS_OPTION = typer.Option(
+    Path("data/corporate_action_identity_audit/resolutions.csv"),
+    "--resolutions-file",
+)
+SCAN_OUTPUT_OPTION = typer.Option(..., "--output-dir")
+AS_OF_OPTION = typer.Option(..., "--as-of", help="After-close NSE decision session")
+PROSPECTIVE_OPTION = typer.Option(
+    False,
+    "--prospective",
+    help="Require local capture receipts rather than historical publication proof",
 )
 
 
@@ -67,3 +92,42 @@ def demo(
         raise typer.Exit(code=1) from exc
     typer.echo("DEMO / SCRIPTED")
     typer.echo(f"Report: {output_dir / 'report.md'}")
+
+
+@app.command("scan")
+def scan(
+    as_of: date = AS_OF_OPTION,
+    output_dir: Path = SCAN_OUTPUT_OPTION,
+    data_dir: Path = DATA_DIR_OPTION,
+    status_file: Path = STATUS_OPTION,
+    calendar_file: Path = CALENDAR_OPTION,
+    evidence_file: Path = EVIDENCE_OPTION,
+    instrument_class_file: Path = CLASS_OPTION,
+    actions_file: Path = ACTIONS_OPTION,
+    resolutions_file: Path = RESOLUTIONS_OPTION,
+    prospective: bool = PROSPECTIVE_OPTION,
+) -> None:
+    """Scan an evidence-qualified, exact-date EQ universe for breakouts."""
+    try:
+        result = scan_as_of(
+            as_of,
+            data_dir,
+            status_file,
+            calendar_file,
+            evidence_file,
+            instrument_class_file,
+            actions_file,
+            resolutions_file,
+            mode="prospective" if prospective else "historical",
+        )
+        report = write_scan_result(result, output_dir)
+    except (
+        SnapshotBlocked, OSError, ValueError, KeyError, TypeError, csv.Error, PolarsError
+    ) as exc:
+        typer.echo(f"Swing scan blocked: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(
+        "Swing scan: "
+        + " -> ".join(f"{key}={value}" for key, value in result.coverage_funnel.items())
+    )
+    typer.echo(f"Report: {report}")
