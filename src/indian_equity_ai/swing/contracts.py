@@ -391,7 +391,7 @@ class ReplayFixture(StrictRecord):
 
 
 class BookReplay(StrictRecord):
-    book: Literal["baseline", "ai"]
+    book: Literal["baseline", "ai", "matched_ai"]
     initial_state: BookState
     final_state: BookState
     transitions: tuple[SessionTransition, ...]
@@ -406,6 +406,7 @@ class ReplayResult(StrictRecord):
     sessions: tuple[date, ...]
     baseline: BookReplay
     ai: BookReplay
+    matched_ai: BookReplay
     previous_state_hash: Digest | None = None
     state_hashes: dict[str, Digest]
     run_status: Literal["REPLAY_COMPLETE"]
@@ -460,7 +461,7 @@ class BootstrapSummary(StrictRecord):
 
 
 class BookMetrics(StrictRecord):
-    book: Literal["baseline", "ai"]
+    book: Literal["baseline", "ai", "matched_ai"]
     compounded_return: Decimal | None
     maximum_drawdown: Decimal | None
     exposure_mean: Decimal | None
@@ -484,9 +485,12 @@ class EvaluationResult(StrictRecord):
     bootstrap: BootstrapSummary | None
     baseline: BookMetrics
     ai: BookMetrics
+    matched_ai: BookMetrics | None = None
     mean_daily_difference: Decimal | None
     adverse_cost_difference: Decimal | None
     random_veto_difference: Decimal | None
+    matched_mean_daily_difference: Decimal | None = None
+    direct_veto_trade_difference_paise: int | None = None
     acceptance_rate: Decimal
     promotion_eligible: bool
 

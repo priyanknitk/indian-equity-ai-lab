@@ -68,6 +68,8 @@ def render_replay_report(result: ReplayResult) -> str:
     lines.extend(_book_section(result.baseline))
     lines.extend([""])
     lines.extend(_book_section(result.ai))
+    lines.extend([""])
+    lines.extend(_book_section(result.matched_ai))
     lines.extend([
         "",
         "## Operator questions",

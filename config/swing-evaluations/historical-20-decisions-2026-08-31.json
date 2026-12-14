@@ -12,5 +12,5 @@
   "maximum_drawdown": "0.20",
   "adverse_cost_bps": 50,
   "require_complete_liquidation": true,
-  "frozen_replay_chain": "10d8a702834cc5f5c143af6ec7925acc77f6c6da3cfb0d25078821706c1e39a5"
+  "frozen_replay_chain": "359ff467c314657d0788c9bdef41a954b3694073873ee5dde4cde889388b404b"
 }

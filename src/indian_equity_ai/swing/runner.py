@@ -130,14 +130,86 @@ def _process_book(
     )
 
 
+def _process_matched_ai(
+    fixture: ReplayFixture, baseline: BookReplay
+) -> BookReplay:
+    """Mirror baseline executable intents, removing only AI-rejected decisions."""
+    state = initial_book("matched_ai", fixture.policy)
+    initial_state = state
+    pending: tuple[Intent, ...] = ()
+    pending_due: dict[str, date] = {}
+    transitions: list[SessionTransition] = []
+    decisions: dict[str, tuple[Intent, ...]] = {}
+    vetoes: dict[str, tuple[str, ...]] = {}
+    sessions_by_day = set(fixture.sessions and [row.session for row in fixture.sessions])
+
+    for index, session in enumerate(fixture.sessions):
+        quote_map = {quote.identity.isin: quote for quote in session.quotes}
+        transition = process_open(
+            state,
+            session.session,
+            fixture.policy,
+            pending,
+            quote_map,
+            session.marks,
+            next_session=session.next_session,
+            entry_due_sessions=pending_due,
+            splits=session.splits,
+        )
+        transitions.append(transition)
+        state = transition.state
+        key = session.session.isoformat()
+        baseline_intents = baseline.decision_intents.get(key, ())
+        rejected = {
+            review.decision_id
+            for review in session.ai_reviews
+            if review.action == "reject"
+        }
+        retained = tuple(
+            intent.model_copy(update={
+                "intent_id": intent.intent_id.replace(
+                    "-entry", "-matched-entry"
+                ),
+                "book": "matched_ai",
+            })
+            for intent in baseline_intents
+            if intent.decision_id not in rejected
+        )
+        decisions[key] = retained
+        vetoes[key] = tuple(
+            f"{intent.decision_id}:ai_reject"
+            for intent in baseline_intents
+            if intent.decision_id in rejected
+        )
+        if index + 1 == len(fixture.sessions):
+            pending = ()
+        elif session.next_session not in sessions_by_day:
+            raise ReplayError(f"Next replay session is absent: {session.next_session}")
+        else:
+            pending = retained
+            pending_due = {
+                intent.intent_id: session.next_entry_exit_session for intent in retained
+            }
+    return BookReplay(
+        book="matched_ai",
+        initial_state=initial_state,
+        final_state=state,
+        transitions=tuple(transitions),
+        decision_intents=decisions,
+        risk_vetoes=vetoes,
+    )
+
+
 def replay_fixture(fixture: ReplayFixture) -> ReplayResult:
     """Run baseline and AI books against the same immutable fixture."""
     _validate_sessions(fixture)
     baseline = _process_book("baseline", fixture, _review_accept_all)
     ai = _process_book("ai", fixture, lambda session: session.ai_reviews)
+    matched_ai = _process_matched_ai(fixture, baseline)
     hashes = {
         "baseline": canonical_hash(baseline),
         "ai": canonical_hash(ai),
+        "matched_ai": canonical_hash(matched_ai),
     }
     chain = hashlib.sha256(
         json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()
@@ -150,6 +222,7 @@ def replay_fixture(fixture: ReplayFixture) -> ReplayResult:
         sessions=tuple(session.session for session in fixture.sessions),
         baseline=baseline,
         ai=ai,
+        matched_ai=matched_ai,
         state_hashes=hashes,
         run_status="REPLAY_COMPLETE",
     )
@@ -160,11 +233,14 @@ def assert_hash_chain(result: ReplayResult, expected_chain: str | None = None) -
     payload = {
         "baseline": result.state_hashes.get("baseline"),
         "ai": result.state_hashes.get("ai"),
+        "matched_ai": result.state_hashes.get("matched_ai"),
     }
     if canonical_hash(result.baseline) != payload["baseline"]:
         raise ReplayError("Baseline replay state hash does not match its content")
     if canonical_hash(result.ai) != payload["ai"]:
         raise ReplayError("AI replay state hash does not match its content")
+    if canonical_hash(result.matched_ai) != payload["matched_ai"]:
+        raise ReplayError("Matched AI replay state hash does not match its content")
     chain = hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()

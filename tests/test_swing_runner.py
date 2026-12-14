@@ -188,6 +188,9 @@ def test_accept_all_books_are_economically_identical():
     assert result.baseline.final_state.available_cash_paise == (
         result.ai.final_state.available_cash_paise
     )
+    assert result.baseline.final_state.available_cash_paise == (
+        result.matched_ai.final_state.available_cash_paise
+    )
     assert result.baseline.final_state.receivables == result.ai.final_state.receivables
     assert result.baseline.final_state.positions == result.ai.final_state.positions
     for baseline, ai in zip(
@@ -201,7 +204,11 @@ def test_reject_all_leaves_flat_ai_book_in_cash():
 
     assert all(not transition.state.positions for transition in result.ai.transitions)
     assert all(not transition.events for transition in result.ai.transitions)
+    assert all(not transition.events for transition in result.matched_ai.transitions)
     assert result.ai.final_state.available_cash_paise == (
+        result.policy.initial_cash_paise
+    )
+    assert result.matched_ai.final_state.available_cash_paise == (
         result.policy.initial_cash_paise
     )
     assert any(transition.events for transition in result.baseline.transitions)

@@ -45,7 +45,7 @@ def _event(book, sequence, day, kind="fill"):
         book=book,
         sequence=sequence,
         parent_intent_id=f"intent-{sequence}",
-        parent_lot_id=None,
+        parent_lot_id=f"lot-{sequence}" if sequence <= 5 else None,
         effective_session=day,
         observed_at=datetime(day.year, day.month, day.day, 15, 30, tzinfo=UTC),
         event_type=kind,
@@ -136,6 +136,7 @@ def _replay(*, ai_missing=False):
     hashes = {
         "baseline": canonical_hash(baseline),
         "ai": canonical_hash(ai),
+        "matched_ai": canonical_hash(ai.model_copy(update={"book": "matched_ai"})),
     }
     chain = hashlib.sha256(
         json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()
@@ -147,6 +148,7 @@ def _replay(*, ai_missing=False):
         sessions=SESSIONS,
         baseline=baseline,
         ai=ai,
+        matched_ai=ai.model_copy(update={"book": "matched_ai"}),
         state_hashes={**hashes, "chain": chain},
         run_status="REPLAY_COMPLETE",
     )
@@ -222,11 +224,16 @@ def test_unknown_nav_and_incomplete_liquidation_are_not_estimable():
         sessions=replay.sessions,
         baseline=replay.baseline,
         ai=ai,
+        matched_ai=replay.matched_ai,
         state_hashes=replay.state_hashes,
         run_status=replay.run_status,
     )
     ai_hash = canonical_hash(ai)
-    hashes = {"baseline": replay.state_hashes["baseline"], "ai": ai_hash}
+    hashes = {
+        "baseline": replay.state_hashes["baseline"],
+        "ai": ai_hash,
+        "matched_ai": replay.state_hashes["matched_ai"],
+    }
     chain = hashlib.sha256(
         json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
@@ -234,6 +241,16 @@ def test_unknown_nav_and_incomplete_liquidation_are_not_estimable():
     result = evaluate_replay(replay, _protocol(replay))
     assert result.status == "NOT_ESTIMABLE"
     assert "incomplete_liquidation" in result.blocking_reasons
+
+
+def test_model_costs_are_deducted_from_ai_nav_before_returns():
+    replay = _replay()
+    costs = tuple(100 for _ in range(len(SESSIONS) - 1))
+    gross = evaluate_replay(replay, _protocol(replay))
+    net = evaluate_replay(replay, _protocol(replay), ai_cost_paise=costs)
+    assert net.ai.compounded_return < gross.ai.compounded_return
+    assert net.ai.terminal_nav_paise == gross.ai.terminal_nav_paise - sum(costs)
+    assert any(row.ai_model_cost_return > 0 for row in net.paired_returns)
 
 
 def test_misaligned_dates_cost_grid_and_insufficient_sample_are_explicit():
@@ -251,6 +268,7 @@ def test_misaligned_dates_cost_grid_and_insufficient_sample_are_explicit():
     hashes = {
         "baseline": replay.state_hashes["baseline"],
         "ai": canonical_hash(tampered_ai),
+        "matched_ai": replay.state_hashes["matched_ai"],
     }
     chain = hashlib.sha256(
         json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()

@@ -116,10 +116,12 @@ def _maximum_drawdown(navs: Sequence[int]) -> Decimal:
 
 def _trade_count(book: BookReplay) -> int:
     return sum(
-        event.event.event_type == "fill" and event.event.raw_price_paise > 0
+        event.event.event_type == "fill"
+        and event.event.parent_lot_id is not None
+        and event.disposition == "filled"
         for transition in book.transitions
         for event in transition.events
-    ) // 2
+    )
 
 
 def _acceptance_rate(replay: ReplayResult) -> Decimal:
@@ -138,8 +140,21 @@ def _acceptance_rate(replay: ReplayResult) -> Decimal:
     return Decimal(accepted) / Decimal(total) if total else Decimal(0)
 
 
-def _book_metrics(book: BookReplay) -> tuple[BookMetrics, list[Decimal]]:
+def _book_metrics(
+    book: BookReplay, costs_paise: Sequence[int] | None = None
+) -> tuple[BookMetrics, list[Decimal]]:
     _, navs, exposures = _daily_series(book)
+    if costs_paise:
+        if len(costs_paise) != len(navs) - 1:
+            raise EvaluationError("Model cost grid is misaligned with NAV sessions")
+        cumulative = 0
+        net_navs = [navs[0]]
+        for nav, cost in zip(navs[1:], costs_paise, strict=True):
+            cumulative += cost
+            net_navs.append(nav - cumulative)
+        if any(nav <= 0 for nav in net_navs):
+            raise EvaluationError("Model expense exhausts the AI NAV")
+        navs = net_navs
     returns = _returns(navs)
     return BookMetrics(
         book=book.book,
@@ -235,8 +250,10 @@ def evaluate_replay(
     try:
         baseline_metrics, baseline_returns = _book_metrics(replay.baseline)
         ai_metrics, ai_gross_returns = _book_metrics(replay.ai)
+        matched_metrics, matched_returns = _book_metrics(replay.matched_ai)
         baseline_sessions, baseline_navs, baseline_exposures = _daily_series(replay.baseline)
         ai_sessions, ai_navs, ai_exposures = _daily_series(replay.ai)
+        matched_sessions, matched_navs, _ = _daily_series(replay.matched_ai)
     except EvaluationError as exc:
         blocking.append(str(exc))
         baseline_sessions = ai_sessions = replay.sessions
@@ -245,19 +262,30 @@ def evaluate_replay(
             exposure_mean=None, trade_count=0, terminal_nav_paise=None,
         )
         ai_metrics = baseline_metrics.model_copy(update={"book": "ai"})
-        baseline_returns = ai_gross_returns = []
-        baseline_navs = ai_navs = []
+        matched_metrics = baseline_metrics.model_copy(update={"book": "matched_ai"})
+        baseline_returns = ai_gross_returns = matched_returns = []
+        baseline_navs = ai_navs = matched_navs = []
         baseline_exposures = ai_exposures = []
+        matched_sessions = baseline_sessions
     if baseline_sessions != ai_sessions:
         blocking.append("misaligned_paired_dates")
     if len(baseline_navs) != len(ai_navs):
         blocking.append("misaligned_nav_counts")
+    if baseline_sessions != matched_sessions or len(baseline_navs) != len(matched_navs):
+        blocking.append("misaligned_matched_dates")
     expected_cost_days = max(0, len(ai_navs) - 1)
     costs = tuple(ai_cost_paise or (0 for _ in range(expected_cost_days)))
     if len(costs) != expected_cost_days:
         blocking.append("model_cost_grid_misaligned")
         costs = (0 for _ in range(expected_cost_days))
         costs = tuple(costs)
+    ai_net_returns = ai_gross_returns
+    if any(costs):
+        try:
+            ai_metrics, ai_net_returns = _book_metrics(replay.ai, costs)
+            matched_metrics, matched_returns = _book_metrics(replay.matched_ai, costs)
+        except EvaluationError as exc:
+            blocking.append(str(exc))
     paired = []
     if (
         baseline_returns
@@ -265,18 +293,22 @@ def evaluate_replay(
         and len(baseline_returns) == len(ai_gross_returns)
         and len(costs) == expected_cost_days
     ):
-        for index, (baseline_return, ai_return) in enumerate(
-            zip(baseline_returns, ai_gross_returns, strict=True)
+        for index, (baseline_return, ai_return, ai_net_return) in enumerate(
+            zip(
+                baseline_returns,
+                ai_gross_returns,
+                ai_net_returns,
+                strict=True,
+            )
         ):
             model_cost_return = _decimal_ratio(costs[index], ai_navs[index])
-            net = ai_return - model_cost_return
             paired.append(PairedReturn(
                 session=baseline_sessions[index + 1],
                 baseline_return=baseline_return,
                 ai_gross_return=ai_return,
                 ai_model_cost_return=model_cost_return,
-                ai_net_return=net,
-                difference=net - baseline_return,
+                ai_net_return=ai_net_return,
+                difference=ai_net_return - baseline_return,
                 baseline_exposure=baseline_exposures[index + 1],
                 ai_exposure=ai_exposures[index + 1],
             ))
@@ -312,9 +344,17 @@ def evaluate_replay(
             bootstrap=None,
             baseline=baseline_metrics,
             ai=ai_metrics,
+            matched_ai=matched_metrics,
             mean_daily_difference=None,
             adverse_cost_difference=None,
             random_veto_difference=None,
+            matched_mean_daily_difference=None,
+            direct_veto_trade_difference_paise=(
+                matched_metrics.terminal_nav_paise - baseline_metrics.terminal_nav_paise
+                if matched_metrics.terminal_nav_paise is not None
+                and baseline_metrics.terminal_nav_paise is not None
+                else None
+            ),
             acceptance_rate=_acceptance_rate(replay),
             promotion_eligible=False,
         )
@@ -324,6 +364,13 @@ def evaluate_replay(
     adverse_daily_cost = _decimal_ratio(protocol.adverse_cost_bps, 10_000)
     adverse = mean_difference - adverse_daily_cost
     random_veto = _random_veto_difference(paired, protocol)
+    matched_differences = [
+        matched_return - baseline_return
+        for baseline_return, matched_return in zip(
+            baseline_returns, matched_returns, strict=True
+        )
+    ]
+    matched_mean = sum(matched_differences, Decimal(0)) / len(matched_differences)
     absolute_positive = (ai_metrics.compounded_return or Decimal(0)) > 0
     lower_positive = bootstrap.lower_95 > 0
     drawdown_ok = (
@@ -349,9 +396,14 @@ def evaluate_replay(
         bootstrap=bootstrap,
         baseline=baseline_metrics,
         ai=ai_metrics,
+        matched_ai=matched_metrics,
         mean_daily_difference=mean_difference,
         adverse_cost_difference=adverse,
         random_veto_difference=random_veto,
+        matched_mean_daily_difference=matched_mean,
+        direct_veto_trade_difference_paise=(
+            matched_metrics.terminal_nav_paise - baseline_metrics.terminal_nav_paise
+        ),
         acceptance_rate=_acceptance_rate(replay),
         promotion_eligible=eligible,
     )
@@ -399,6 +451,18 @@ def write_evaluation(result: EvaluationResult, output_dir: Path) -> Path:
                 f"95% moving-block interval: "
                 f"`{result.bootstrap.lower_95 if result.bootstrap else None}` "
                 f"to `{result.bootstrap.upper_95 if result.bootstrap else None}`"
+            ),
+            (
+                f"Matched-veto compounded return: "
+                f"`{result.matched_ai.compounded_return if result.matched_ai else None}`"
+            ),
+            (
+                f"Matched-veto mean daily difference: "
+                f"`{result.matched_mean_daily_difference}`"
+            ),
+            (
+                f"Direct veto terminal difference (paise): "
+                f"`{result.direct_veto_trade_difference_paise}`"
             ),
             "",
         ]
