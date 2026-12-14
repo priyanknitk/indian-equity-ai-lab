@@ -7,6 +7,10 @@ An open-source research platform for systematic trading, quantitative finance, a
 The project's governing vision, research principles, roadmap, decision process
 and delivery rules are defined in [docs/project-charter.md](docs/project-charter.md).
 
+The proposed [AI swing trader implementation plan](docs/ai-swing-trader-plan.md)
+defines the daily workflow, agent work packages, and validation gates. It does
+not authorize paper or live trading.
+
 Split/bonus-adjusted prices and close-return derivation are documented in
 [docs/adjusted-prices-returns.md](docs/adjusted-prices-returns.md).
 The strict pre-portfolio EQ panel is documented in
