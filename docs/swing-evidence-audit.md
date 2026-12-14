@@ -70,3 +70,6 @@ attestations, because source qualification, cutoff approval and
 instrument-level action/class/restriction binding are not established by its
 inputs. Bad inputs and existing output paths fail separately (exit 2).
 Do not feed its artifacts into experiment or simulated execution code.
+
+See the [return-blind pilot window](swing-pilot-window.md) for a reproducible
+candidate-calendar run and the evidence still needed to qualify it.
