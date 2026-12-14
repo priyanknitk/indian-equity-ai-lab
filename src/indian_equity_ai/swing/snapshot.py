@@ -12,7 +12,13 @@ import polars as pl
 from indian_equity_ai.reference.point_in_time_universe import read_exact_mii_membership
 from indian_equity_ai.reference.swing_calendar import (
     SESSION_KINDS,
+    CalendarDay,
     audit_swing_calendar,
+    read_swing_calendar,
+)
+from indian_equity_ai.reference.swing_instrument_class import (
+    InstrumentClassValidationError,
+    read_instrument_class_map,
 )
 from indian_equity_ai.reference.swing_versions import (
     AuditMode,
@@ -59,22 +65,11 @@ def _partition(data_dir: Path, day: date) -> Path:
     )
 
 
-def _read_calendar(path: Path) -> dict[date, dict[str, str]]:
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        required = {"date", "kind", "open_at", "close_at", "cutoff_at", "source_ref"}
-        if set(reader.fieldnames or ()) != required:
-            raise SnapshotBlocked(f"Calendar header must contain: {sorted(required)}")
-        rows = {}
-        for line_number, row in enumerate(reader, start=2):
-            try:
-                day = date.fromisoformat(row["date"])
-            except ValueError as exc:
-                raise SnapshotBlocked(f"Invalid calendar date on line {line_number}") from exc
-            if day in rows:
-                raise SnapshotBlocked(f"Duplicate calendar date: {day}")
-            rows[day] = row
-    return rows
+def _load_calendar(path: Path) -> dict[date, CalendarDay]:
+    try:
+        return read_swing_calendar(path)
+    except ValueError as exc:
+        raise SnapshotBlocked(str(exc)) from exc
 
 
 def _canonical_csv_hash(path: Path) -> str:
@@ -98,47 +93,80 @@ def _canonical_frame_hash(frame: pl.DataFrame) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def _canonical_calendar_slice_hash(
+    calendar: dict[date, CalendarDay], first: date, last: date
+) -> str:
+    rows = [
+        {
+            "date": day.isoformat(),
+            "kind": calendar[day].kind,
+            "open_at": calendar[day].open_at.isoformat() if calendar[day].open_at else None,
+            "close_at": calendar[day].close_at.isoformat() if calendar[day].close_at else None,
+            "cutoff_at": calendar[day].cutoff_at.isoformat() if calendar[day].cutoff_at else None,
+            "source_ref": calendar[day].source_ref,
+        }
+        for day in sorted(calendar)
+        if first <= day <= last
+    ]
+    payload = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _canonical_classes_hash(classes: dict[tuple[str, str], str]) -> str:
+    payload = json.dumps(
+        sorted([isin, instrument_id, value] for (isin, instrument_id), value in classes.items()),
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
 def _calendar_slice(
-    calendar: dict[date, dict[str, str]], as_of: date, required_sessions: int
-) -> tuple[tuple[date, ...], date, str, str]:
-    if as_of not in calendar or calendar[as_of]["kind"] not in SESSION_KINDS:
+    calendar: dict[date, CalendarDay], as_of: date, required_sessions: int
+) -> tuple[tuple[date, ...], date, datetime, str]:
+    if as_of not in calendar or calendar[as_of].kind not in SESSION_KINDS:
         raise SnapshotBlocked(f"{as_of} is not a documented NSE session")
     sessions = sorted(
         day for day, row in calendar.items()
-        if day <= as_of and row["kind"] in SESSION_KINDS
+        if day <= as_of and row.kind in SESSION_KINDS
     )
     if len(sessions) < required_sessions:
         raise SnapshotBlocked(
             f"Calendar has fewer than {required_sessions} sessions through {as_of}"
         )
     selected = sessions[-required_sessions:]
+    later = sorted(
+        day for day, row in calendar.items()
+        if day > as_of and row.kind in SESSION_KINDS
+    )
+    if not later:
+        raise SnapshotBlocked("Calendar does not identify the next actual session")
+    next_session = later[0]
     first = selected[0]
     missing_civil_dates = [
         (first + timedelta(days=offset)).isoformat()
-        for offset in range((as_of - first).days + 1)
+        for offset in range((next_session - first).days + 1)
         if first + timedelta(days=offset) not in calendar
     ]
     if missing_civil_dates:
         raise SnapshotBlocked(
             "Calendar has undocumented civil dates: " + ", ".join(missing_civil_dates)
         )
-    later = sorted(
-        day for day, row in calendar.items()
-        if day > as_of and row["kind"] in SESSION_KINDS
-    )
-    if not later:
-        raise SnapshotBlocked("Calendar does not identify the next actual session")
-    return tuple(selected), later[0], calendar[as_of]["cutoff_at"], calendar[as_of]["source_ref"]
+    cutoff = calendar[as_of].cutoff_at
+    if cutoff is None:
+        raise SnapshotBlocked(f"Cutoff is unset for {as_of}")
+    return tuple(selected), next_session, cutoff, calendar[as_of].source_ref
 
 
 def _selected_evidence(
     versions: dict[tuple[EvidenceKind, date], dict],
     as_of: date,
-    cutoff: datetime | None,
+    sessions: tuple[date, ...],
+    cutoff: datetime,
     mode: AuditMode,
     expected_hashes: dict[EvidenceKind, str],
-) -> dict[EvidenceKind, str]:
-    selected = {}
+    prior_bhavcopy_hashes: dict[date, str],
+) -> dict[str, str]:
+    selected: dict[str, str] = {}
     for kind in REQUIRED_EVIDENCE:
         audit = audit_versions(versions.get((kind, as_of), {}), cutoff, mode)
         if audit["status"] != "timely_attested":
@@ -151,41 +179,29 @@ def _selected_evidence(
                 f"Selected {kind} evidence does not match the scanner input"
             )
         selected[kind] = selected_hash
+    if mode == "prospective":
+        for day in sessions[:-1]:
+            audit = audit_versions(versions.get(("bhavcopy", day), {}), cutoff, mode)
+            if audit["status"] != "timely_attested":
+                raise SnapshotBlocked(
+                    f"Prospective bhavcopy capture evidence for prior session {day} "
+                    f"is not uniquely timely by {as_of} cutoff: {audit['status']}"
+                )
+            selected_hash = str(audit["selected_sha256"])
+            if selected_hash != prior_bhavcopy_hashes[day]:
+                raise SnapshotBlocked(
+                    f"Selected prospective bhavcopy evidence for {day} does not match "
+                    "the local partition"
+                )
+            selected[f"bhavcopy:{day.isoformat()}"] = selected_hash
     return selected
 
 
 def _read_classes(path: Path, as_of: date) -> dict[tuple[str, str], str]:
-    frame = pl.read_csv(
-        path,
-        schema_overrides={
-            "observation_date": pl.Date,
-            "exchange_instrument_id": pl.String,
-            "isin": pl.String,
-        },
-        try_parse_dates=True,
-    )
-    required = {
-        "observation_date", "exchange", "segment", "isin", "series",
-        "exchange_instrument_id", "instrument_class",
-    }
-    missing = required - set(frame.columns)
-    if missing:
-        raise SnapshotBlocked(f"Instrument-class CSV missing columns: {sorted(missing)}")
-    rows = frame.filter(
-        (pl.col("observation_date") == as_of)
-        & (pl.col("exchange") == "NSE")
-        & (pl.col("segment") == "CM")
-        & (pl.col("series") == "EQ")
-    )
-    classes: dict[tuple[str, str], str] = {}
-    for row in rows.to_dicts():
-        key = (str(row["isin"]), str(row["exchange_instrument_id"]))
-        current = classes.get(key)
-        value = str(row["instrument_class"]).strip().lower()
-        if not value or (current is not None and current != value):
-            raise SnapshotBlocked(f"Conflicting instrument class for {key}")
-        classes[key] = value
-    return classes
+    try:
+        return read_instrument_class_map(path, as_of)
+    except InstrumentClassValidationError as exc:
+        raise SnapshotBlocked(str(exc)) from exc
 
 
 def _read_bars(path: Path, day: date) -> pl.DataFrame:
@@ -218,17 +234,13 @@ def build_as_of_snapshot(
     *,
     required_sessions: int = 21,
     mode: AuditMode = "historical",
+    require_complete_class_coverage: bool = False,
 ) -> SnapshotInputs:
     """Qualify the exact inputs and construct a 21-session raw-bar packet."""
-    calendar = _read_calendar(calendar_file)
-    sessions, next_session, cutoff_text, calendar_ref = _calendar_slice(
+    calendar = _load_calendar(calendar_file)
+    sessions, next_session, cutoff, calendar_ref = _calendar_slice(
         calendar, as_of, required_sessions
     )
-    if not cutoff_text:
-        raise SnapshotBlocked(f"Cutoff is unset for {as_of}")
-    cutoff = datetime.fromisoformat(cutoff_text)
-    if cutoff.tzinfo is None:
-        raise SnapshotBlocked(f"Cutoff lacks a timezone offset for {as_of}")
     calendar_audit = audit_swing_calendar(data_dir, sessions[0], as_of, calendar_file)
     if calendar_audit["verdict"] != "CALENDAR_MATCHED":
         raise SnapshotBlocked(
@@ -236,22 +248,45 @@ def build_as_of_snapshot(
             + ", ".join(calendar_audit["blocking_reasons"])
         )
     partition = _partition(data_dir, as_of)
-    expected_hashes = {
+    expected_hashes: dict[EvidenceKind, str] = {
         "mii": evidence_sha256(status_file),
         "bhavcopy": evidence_sha256(partition),
         "instrument_class": evidence_sha256(instrument_class_file),
         "corporate_actions": evidence_sha256(actions_file),
     }
+    prior_bhavcopy_hashes = (
+        {day: evidence_sha256(_partition(data_dir, day)) for day in sessions[:-1]}
+        if mode == "prospective"
+        else {}
+    )
     _, versions = load_evidence_versions(evidence_file)
-    selected = _selected_evidence(versions, as_of, cutoff, mode, expected_hashes)
+    selected = _selected_evidence(
+        versions, as_of, sessions, cutoff, mode, expected_hashes, prior_bhavcopy_hashes
+    )
     members = read_exact_mii_membership(status_file, as_of, as_of, ("EQ",)).get(as_of)
     if members is None or members.is_empty():
         raise SnapshotBlocked(f"No exact MII EQ status snapshot for {as_of}")
+    classes = _read_classes(instrument_class_file, as_of)
+    if require_complete_class_coverage:
+        eligible = members.filter(pl.col("membership_status") == "eligible")
+        unclassified = [
+            f"{row['isin']}|{row['exchange_instrument_id']}|{row['symbol_at_decision']}"
+            for row in eligible.sort("canonical_identity").iter_rows(named=True)
+            if not row["isin"]
+            or not row["exchange_instrument_id"]
+            or (str(row["isin"]).upper(), str(row["exchange_instrument_id"])) not in classes
+        ]
+        if unclassified:
+            raise SnapshotBlocked(
+                f"Incomplete instrument-class coverage for {as_of}: "
+                f"{len(unclassified)} eligible EQ members unclassified "
+                f"(sample: {', '.join(unclassified[:5])})"
+            )
     bars = {day: _read_bars(_partition(data_dir, day), day) for day in sessions}
     source_hashes = tuple(sorted({
-        _canonical_csv_hash(calendar_file),
-        _canonical_csv_hash(status_file),
-        _canonical_csv_hash(instrument_class_file),
+        _canonical_calendar_slice_hash(calendar, sessions[0], next_session),
+        _canonical_frame_hash(members),
+        _canonical_classes_hash(classes),
         _canonical_csv_hash(actions_file),
         _canonical_csv_hash(resolutions_file),
         *(_canonical_frame_hash(frame) for frame in bars.values()),
@@ -262,7 +297,9 @@ def build_as_of_snapshot(
         *source_hashes,
         str(required_sessions),
     ])
-    snapshot_id = f"snapshot-{as_of.isoformat()}-{hashlib.sha256(identity_material.encode()).hexdigest()}"
+    snapshot_id = (
+        f"snapshot-{as_of.isoformat()}-{hashlib.sha256(identity_material.encode()).hexdigest()}"
+    )
     return SnapshotInputs(
         snapshot=Snapshot(
             snapshot_id=snapshot_id,
@@ -278,7 +315,7 @@ def build_as_of_snapshot(
         sessions=tuple(sessions),
         members=members,
         bars=bars,
-        classes=_read_classes(instrument_class_file, as_of),
+        classes=classes,
         actions_path=actions_file,
         resolutions_path=resolutions_file,
     )

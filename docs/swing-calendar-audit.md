@@ -43,3 +43,24 @@ existing output path fail separately (exit 2).
 
 Use the [swing evidence audit](swing-evidence-audit.md) to extend this report
 with date-aligned membership, exact bars and supplied timing evidence.
+
+## Authoring and amending multi-session calendars
+
+Use `ieal swing calendar-build` to compile a strict `CalendarNoticeSpec` JSON
+(from dated NSE circulars and holiday schedules) and/or merge disjoint base
+calendar CSVs with ordered dated amendment CSVs:
+
+```bash
+uv run ieal swing calendar-build \
+  --spec /path/to/calendar_notice_spec.json \
+  --amendment /path/to/special_session_amendment.csv \
+  --min-sessions 22 \
+  --require-cutoffs \
+  --output-file /path/to/new/qualified-calendar.csv
+```
+
+The builder never reads market partitions, never assumes weekend closures unless
+explicitly declared in the notice spec with a source reference, and never fills
+a special-session cutoff automatically. It fails closed on civil-date gaps,
+overlapping base dates, colliding holiday/special-session dates, or existing
+output files.

@@ -650,3 +650,63 @@ def test_review_cli_replays_hash_checked_scanner_bundle(scanner_inputs, tmp_path
     ])
     assert blocked.exit_code == 1
     assert "hash mismatch" in blocked.output
+
+
+def test_scanner_blocks_on_post_as_of_calendar_gap_and_strict_class_checks(
+    scanner_inputs, tmp_path
+):
+    # 1. Undocumented civil date between as_of and next_session breaks succession.
+    gap_cal = tmp_path / "gap-cal.csv"
+    lines = Path(scanner_inputs["calendar_file"]).read_text(encoding="utf-8").splitlines()
+    lines[-1] = (
+        "2025-02-03,regular,2025-02-03T09:15+05:30,2025-02-03T15:30+05:30,"
+        "2025-02-03T20:00+05:30,fixture:calendar-v1"
+    )
+    gap_cal.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with pytest.raises(SnapshotBlocked, match="undocumented civil dates"):
+        scan_as_of(**{**scanner_inputs, "calendar_file": gap_cal})
+
+    # 2. require_complete_class_coverage blocks when eligible member ZETA is unclassified.
+    with pytest.raises(SnapshotBlocked, match="Incomplete instrument-class coverage"):
+        scan_as_of(**scanner_inputs, require_complete_class_coverage=True)
+
+    # 3. Invalid non-canonical instrument_class value fails closed.
+    bad_class = tmp_path / "bad-class.csv"
+    bad_class.write_text(
+        "observation_date,exchange,segment,isin,series,exchange_instrument_id,instrument_class\n"
+        f"{AS_OF.isoformat()},NSE,CM,INE000000001,EQ,100001,ord_share_typo\n",
+        encoding="utf-8",
+    )
+    ev = json.loads(Path(scanner_inputs["evidence_file"]).read_text(encoding="utf-8"))
+    for row in ev["versions"]:
+        if row["kind"] == "instrument_class":
+            row["artifact"] = bad_class.name
+            row["sha256"] = _sha(bad_class)
+    ev_path = tmp_path / "bad-class-ev.json"
+    ev_path.write_text(json.dumps(ev), encoding="utf-8")
+    with pytest.raises(SnapshotBlocked, match="invalid canonical instrument_class"):
+        scan_as_of(**{
+            **scanner_inputs,
+            "instrument_class_file": bad_class,
+            "evidence_file": ev_path,
+        })
+
+    # 4. Zero exact-date rows for as_of fails closed (never empty shortlist).
+    wrong_day_class = tmp_path / "wrong-day-class.csv"
+    wrong_day_class.write_text(
+        "observation_date,exchange,segment,isin,series,exchange_instrument_id,instrument_class\n"
+        "2025-01-29,NSE,CM,INE000000001,EQ,100001,ordinary_share\n",
+        encoding="utf-8",
+    )
+    for row in ev["versions"]:
+        if row["kind"] == "instrument_class":
+            row["artifact"] = wrong_day_class.name
+            row["sha256"] = _sha(wrong_day_class)
+    ev_wrong = tmp_path / "wrong-day-ev.json"
+    ev_wrong.write_text(json.dumps(ev), encoding="utf-8")
+    with pytest.raises(SnapshotBlocked, match="No exact-date NSE CM EQ instrument-class"):
+        scan_as_of(**{
+            **scanner_inputs,
+            "instrument_class_file": wrong_day_class,
+            "evidence_file": ev_wrong,
+        })

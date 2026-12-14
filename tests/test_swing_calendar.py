@@ -118,3 +118,130 @@ def test_cli_blocked_report_and_pinned_replay(tmp_path):
     run = runner.invoke(app, [*args, "--output-file", str(first)])
     assert run.exit_code == 2
     assert first.read_bytes() == original
+
+
+def test_calendar_notice_spec_compiles_special_sessions_holidays_and_amendments(tmp_path):
+    spec = {
+        "schema_version": 1,
+        "timezone": "Asia/Kolkata",
+        "start": "2026-01-01",
+        "end": "2026-02-02",
+        "regular_open": "09:15:00",
+        "regular_close": "15:30:00",
+        "regular_cutoff": "20:00:00",
+        "regular_source_ref": "fixture:regular-hours-2026",
+        "closed_weekdays": ["saturday", "sunday"],
+        "closed_weekdays_source_ref": "fixture:weekend-closure-2026",
+        "holidays": [
+            {"date": "2026-01-26", "source_ref": "fixture:republic-day"},
+        ],
+        "special_sessions": [
+            {
+                "date": "2026-02-01",
+                "open_at": "2026-02-01T09:15:00+05:30",
+                "close_at": "2026-02-01T15:30:00+05:30",
+                "cutoff_at": None,
+                "source_ref": "fixture:budget-day-sunday",
+            },
+        ],
+        "amendments": [
+            {
+                "date": "2026-01-15",
+                "kind": "closed",
+                "source_ref": "fixture:emergency-holiday-amendment",
+            },
+        ],
+    }
+    spec_path = tmp_path / "notice-spec.json"
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
+    out = tmp_path / "compiled.csv"
+
+    runner = CliRunner()
+    run = runner.invoke(app, [
+        "swing", "calendar-build",
+        "--spec", str(spec_path),
+        "--min-sessions", "22",
+        "--output-file", str(out),
+    ])
+    assert run.exit_code == 0, run.output
+    assert "sessions=22" in run.output
+
+    # Refuses silent overwrite and rejects unset special-session cutoff when --require-cutoffs set.
+    overwrite = runner.invoke(app, [
+        "swing", "calendar-build", "--spec", str(spec_path), "--output-file", str(out),
+    ])
+    assert overwrite.exit_code == 1
+    strict_cutoffs = runner.invoke(app, [
+        "swing", "calendar-build",
+        "--spec", str(spec_path),
+        "--require-cutoffs",
+        "--output-file", str(tmp_path / "strict.csv"),
+    ])
+    assert strict_cutoffs.exit_code == 1
+    assert "2026-02-01" in strict_cutoffs.output
+
+    # Apply an explicit amendment CSV supplying the special session's cutoff.
+    amend = _calendar(
+        tmp_path,
+        "2026-02-01,special,2026-02-01T09:15:00+05:30,2026-02-01T15:30:00+05:30,"
+        "2026-02-01T20:00:00+05:30,fixture:budget-day-cutoff-amendment\n",
+    )
+    amended = tmp_path / "amended.csv"
+    run2 = runner.invoke(app, [
+        "swing", "calendar-build",
+        "--base", str(out),
+        "--amendment", str(amend),
+        "--require-cutoffs",
+        "--min-sessions", "22",
+        "--output-file", str(amended),
+    ])
+    assert run2.exit_code == 0, run2.output
+
+    # Reject colliding holiday + special session without an amendment.
+    colliding = dict(spec)
+    colliding["holidays"] = [
+        {"date": "2026-02-01", "source_ref": "fixture:clash"},
+    ]
+    bad_spec = tmp_path / "bad-spec.json"
+    bad_spec.write_text(json.dumps(colliding), encoding="utf-8")
+    clash = runner.invoke(app, [
+        "swing", "calendar-build",
+        "--spec", str(bad_spec),
+        "--output-file", str(tmp_path / "clash.csv"),
+    ])
+    assert clash.exit_code == 1
+    assert "amendments" in clash.output
+
+
+def test_calendar_compose_rejects_overlap_and_civil_date_gaps(tmp_path):
+    part1 = tmp_path / "part1.csv"
+    part1.write_text(
+        HEADER
+        + "2025-01-31,regular,2025-01-31T09:15+05:30,2025-01-31T15:30+05:30,"
+        "2025-01-31T20:00+05:30,fixture:p1\n",
+        encoding="utf-8",
+    )
+    part2 = tmp_path / "part2.csv"
+    part2.write_text(
+        HEADER
+        + "2025-02-02,closed,,,,fixture:p2\n",
+        encoding="utf-8",
+    )
+    runner = CliRunner()
+    gap_run = runner.invoke(app, [
+        "swing", "calendar-build",
+        "--base", str(part1),
+        "--base", str(part2),
+        "--output-file", str(tmp_path / "gap.csv"),
+    ])
+    assert gap_run.exit_code == 1
+    assert "2025-02-01" in gap_run.output
+
+    overlap_run = runner.invoke(app, [
+        "swing", "calendar-build",
+        "--base", str(part1),
+        "--base", str(part1),
+        "--output-file", str(tmp_path / "overlap.csv"),
+    ])
+    assert overlap_run.exit_code == 1
+    assert "Overlapping" in overlap_run.output

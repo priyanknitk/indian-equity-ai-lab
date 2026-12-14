@@ -1023,6 +1023,9 @@ def audit_swing_evidence_command(
     output_file: Annotated[Path, typer.Option(help="New report JSON file")],
     calendar_file: Annotated[Path | None, typer.Option(help="Independent calendar CSV")] = None,
     evidence_file: Annotated[Path | None, typer.Option(help="Local evidence manifest JSON")] = None,
+    instrument_class_file: Annotated[
+        Path | None, typer.Option(help="Optional qualified canonical instrument-class CSV")
+    ] = None,
     prospective: Annotated[bool, typer.Option(help="Require contemporaneous capture receipts")] = (
         False
     ),
@@ -1038,6 +1041,7 @@ def audit_swing_evidence_command(
             date.fromisoformat(end),
             calendar_file=calendar_file,
             evidence_file=evidence_file,
+            instrument_class_file=instrument_class_file,
             mode="prospective" if prospective else "historical",
         )
         write_swing_evidence_audit(result, output_file)

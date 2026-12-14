@@ -82,3 +82,19 @@ Before any scan is enabled, retain:
 
 Public discoverability is not authorization. Until the minimum proof package
 is complete, use synthetic fixtures and local diagnostics only.
+
+## Generating the deterministic qualification package
+
+Run `ieal swing readiness` to inspect current local datasets, enumerate
+gate-by-gate blockers (ST-02 scan, ST-04..06 execution/evaluation, and ST-07
+paper operation), and emit deterministic schema-v1 templates under
+`<output-dir>/qualification_package/` (`source_qualification_checklist.json`,
+`evidence_manifest.template.json`, `calendar_notice_spec.template.json`, and
+`instrument_class_import_spec.template.json`):
+
+```bash
+uv run ieal swing readiness \
+  --as-of 2025-12-22 \
+  --calendar-file config/swing-evidence-window-2025-12-18.candidate.csv \
+  --output-dir /path/to/new/readiness-package
+```

@@ -73,3 +73,63 @@ Do not feed its artifacts into experiment or simulated execution code.
 
 See the [return-blind pilot window](swing-pilot-window.md) for a reproducible
 candidate-calendar run and the evidence still needed to qualify it.
+
+## Prospective append-only capture, instrument-class import, and readiness
+
+Use already-authorized local files only; none of these commands download or
+scrape external sources.
+
+1. **Import or validate dated ordinary-share classification** from a supplied
+   authorized vendor export (never inferred from `EQ`, ISIN, symbol, or MII
+   `SctyTpFlg`):
+
+   ```bash
+   uv run ieal swing import-instrument-class \
+     --input /path/to/authorized-class-export.csv \
+     --spec /path/to/instrument_class_import_spec.json \
+     --status-observations /path/to/security_status_observations.csv \
+     --require-complete-coverage \
+     --output-file /path/to/new/instrument_class.csv
+   ```
+
+   Pass `--instrument-class-file` to `ieal audit-swing-evidence` to inspect
+   per-member classification coverage without changing the blocked inventory
+   verdict.
+
+2. **Record exact artifact bytes into an append-only prospective capture store**
+   (for 21+ sessions without code changes):
+
+   ```bash
+   uv run ieal swing capture \
+     --capture-dir /path/to/capture-store \
+     --input /path/to/authorized-artifact \
+     --kind bhavcopy \
+     --session 2026-12-15 \
+     --source licensed-nse-cm-eod-v1 \
+     --calendar-file /path/to/qualified-calendar.csv
+   uv run ieal swing capture-verify --capture-dir /path/to/capture-store
+   ```
+
+   `receipts.jsonl` is hash-chained and verified before every append; exact
+   artifact bytes are stored immutably by SHA-256 and materialized into
+   `<capture-dir>/manifest.json` (`EvidenceManifest` v1). Publication receipts
+   are stored only when both `--publication-at` and `--publication-ref` are
+   separately supplied and are never inferred from retrieval time or file mtime.
+
+3. **Audit readiness and generate source-qualification templates**:
+
+   ```bash
+   uv run ieal swing readiness \
+     --as-of 2026-12-15 \
+     --prospective \
+     --calendar-file /path/to/qualified-calendar.csv \
+     --capture-dir /path/to/capture-store \
+     --output-dir /path/to/new/readiness-bundle
+   ```
+
+   Once ST-02 readiness passes, run `ieal swing scan --prospective --capture-dir`
+   (which verifies the receipt chain, binds all 21 window `bhavcopy` capture
+   receipts `<= cutoff(as_of)`, and optionally enforces
+   `--require-complete-class-coverage`). Downstream ST-04..06 execution/eval and
+   ST-07 supervised paper gates remain separately blocked until their evidence
+   and approvals exist.

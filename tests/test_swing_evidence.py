@@ -149,3 +149,30 @@ def test_missing_partition_still_counts_eligible_members_and_cli_replays(tmp_pat
     report = json.loads(reports[0].read_bytes())
     assert report["coverage"][0]["eligible_market_status_counts"] == {"missing_partition": 2}
     assert report["opening_rows"][0]["market_status"] == "missing_partition"
+    assert "instrument_class_sha256" not in report["inputs"]
+    assert all(row["classification_status"] == "unverified" for row in report["decision_rows"])
+
+
+def test_audit_optional_instrument_class_file_populates_statuses(tmp_path):
+    _partition(tmp_path, T)
+    classes = tmp_path / "classes.csv"
+    classes.write_text(
+        "observation_date,exchange,segment,isin,series,exchange_instrument_id,instrument_class\n"
+        "2025-01-31,NSE,CM,INE1,EQ,1001,ordinary_share\n"
+        "2025-01-31,NSE,CM,INE2,EQ,1002,etf\n",
+        encoding="utf-8",
+    )
+    result = audit_swing_evidence(
+        tmp_path,
+        _status(tmp_path),
+        T,
+        NEXT,
+        calendar_file=_calendar(tmp_path),
+        instrument_class_file=classes,
+    )
+    assert result["inputs"]["instrument_class_sha256"] == hashlib.sha256(
+        classes.read_bytes()
+    ).hexdigest()
+    by_isin = {row["isin"]: row["classification_status"] for row in result["decision_rows"]}
+    assert by_isin == {"INE1": "ordinary_share", "INE2": "non_ordinary:etf"}
+    assert result["verdict"] == "BLOCKED_NO_ESTIMATE"

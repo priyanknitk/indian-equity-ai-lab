@@ -16,6 +16,9 @@ from indian_equity_ai.reference.swing_calendar import (
     CalendarAudit,
     audit_swing_calendar,
 )
+from indian_equity_ai.reference.swing_instrument_class import (
+    read_instrument_class_maps_by_date,
+)
 from indian_equity_ai.reference.swing_versions import (
     AuditMode,
     EvidenceKind,
@@ -88,6 +91,26 @@ def _prior_sessions(calendar: CalendarAudit) -> dict[str, list[str]]:
     return result
 
 
+def _classification_status(
+    classes_by_date: dict[date, dict[tuple[str, str], str]] | None,
+    day: date,
+    member: dict,
+) -> str:
+    if classes_by_date is None:
+        return "unverified"
+    day_classes = classes_by_date.get(day)
+    if day_classes is None:
+        return "missing_snapshot"
+    isin = str(member.get("isin") or "").strip().upper()
+    instrument_id = str(member.get("exchange_instrument_id") or "").strip()
+    if not isin or not instrument_id:
+        return "unknown_exact_identity"
+    value = day_classes.get((isin, instrument_id))
+    if value is None:
+        return "missing_classification"
+    return "ordinary_share" if value == "ordinary_share" else f"non_ordinary:{value}"
+
+
 def audit_swing_evidence(
     data_dir: Path,
     status_file: Path,
@@ -96,12 +119,21 @@ def audit_swing_evidence(
     *,
     calendar_file: Path | None = None,
     evidence_file: Path | None = None,
+    instrument_class_file: Path | None = None,
     mode: AuditMode = "historical",
 ) -> dict[str, object]:
     """Audit source gaps; supplied attestations never qualify a strategy run."""
     calendar = audit_swing_calendar(data_dir, start, end, calendar_file)
     evidence_hash, versions = load_evidence_versions(evidence_file)
     status_hash = evidence_sha256(status_file)
+    class_hash = (
+        evidence_sha256(instrument_class_file) if instrument_class_file is not None else None
+    )
+    classes_by_date = (
+        read_instrument_class_maps_by_date(instrument_class_file, start, end)
+        if instrument_class_file is not None
+        else None
+    )
     exact_members = read_exact_mii_membership(status_file, start, end, ("EQ",))
     schedule = {row["date"]: row for row in calendar["days"]}
     prior_sessions = _prior_sessions(calendar)
@@ -170,7 +202,7 @@ def audit_swing_evidence(
                     "membership_reason": member["eligibility_reason"],
                     "membership_source": member["source_url"],
                     "market_status": market_status,
-                    "classification_status": "unverified",
+                    "classification_status": _classification_status(classes_by_date, day, member),
                     "observed_prior_sessions": seen,
                     "scheduled_prior_sessions_in_range": len(history),
                     "liquidity_window_status": (
@@ -202,6 +234,14 @@ def audit_swing_evidence(
             "opening_versions": opening_versions,
         })
 
+    inputs_payload: dict[str, object] = {
+        "evidence_manifest_sha256": evidence_hash,
+        "mii_status_sha256": status_hash,
+        "partition_sha256": dict(sorted(partition_hashes.items())),
+    }
+    if class_hash is not None:
+        inputs_payload["instrument_class_sha256"] = class_hash
+
     return {
         "schema_version": 1,
         "scope": "return_blind_evidence_audit",
@@ -211,11 +251,7 @@ def audit_swing_evidence(
             *calendar["blocking_reasons"], "source_and_cutoff_qualification_required",
         }),
         "calendar": calendar,
-        "inputs": {
-            "evidence_manifest_sha256": evidence_hash,
-            "mii_status_sha256": status_hash,
-            "partition_sha256": dict(sorted(partition_hashes.items())),
-        },
+        "inputs": inputs_payload,
         "coverage": coverage,
         "decision_rows": decision_rows,
         "opening_rows": opening_rows,

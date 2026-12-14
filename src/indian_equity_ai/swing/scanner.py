@@ -284,6 +284,7 @@ def scan_as_of(
     resolutions_file: Path,
     *,
     mode="historical",
+    require_complete_class_coverage: bool = False,
 ) -> ScanResult:
     """Convenience entry point for the I/O-bound scanner."""
     inputs = build_as_of_snapshot(
@@ -296,6 +297,7 @@ def scan_as_of(
         actions_file,
         resolutions_file,
         mode=mode,
+        require_complete_class_coverage=require_complete_class_coverage,
     )
     return scan_snapshot(inputs)
 
