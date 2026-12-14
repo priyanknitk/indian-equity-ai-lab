@@ -40,3 +40,6 @@ cutoffs, or partitions are missing or unexpected. Omit `--calendar-file` to
 inventory local partition presence without a schedule: the expected-session
 denominator is unknown and the result is blocked. Malformed inputs or an
 existing output path fail separately (exit 2).
+
+Use the [swing evidence audit](swing-evidence-audit.md) to extend this report
+with date-aligned membership, exact bars and supplied timing evidence.

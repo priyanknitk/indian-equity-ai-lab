@@ -300,6 +300,19 @@ def _status_membership(
     )
 
 
+def read_exact_mii_membership(
+    status_path: Path, start: date, end: date, series: tuple[str, ...]
+) -> dict[date, pl.DataFrame]:
+    """Read exact-date NSE CM membership, even for dates without a market partition."""
+    status = _read_status_rows(status_path, start, end, series).filter(
+        (pl.col("exchange") == "NSE") & (pl.col("segment") == "CM")
+    )
+    return {
+        day: _status_membership(rows, day)
+        for (day,), rows in status.group_by("observation_date")
+    }
+
+
 def _unknown_market_membership(
     market_rows: pl.DataFrame, decision_date: date
 ) -> pl.DataFrame:
