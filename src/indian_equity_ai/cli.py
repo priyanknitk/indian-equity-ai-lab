@@ -86,6 +86,11 @@ from indian_equity_ai.reference.security_identity import (
     write_security_status_observations_csv,
     write_symbol_transitions_csv,
 )
+from indian_equity_ai.reference.swing_calendar import (
+    VERDICT_BLOCKED,
+    audit_swing_calendar,
+    write_swing_calendar_audit,
+)
 
 app = typer.Typer(help="Indian Equity AI Lab research tools.")
 INSTRUMENTS_OPTION = typer.Option(
@@ -980,6 +985,29 @@ def build_adjusted_returns_command(
     print(f"Rows: {result.summary['rows']}")
     print(f"Share-count actions: {result.summary['share_count_actions']}")
     print(f"Summary: {summary_path}")
+
+
+@app.command("audit-swing-calendar")
+def audit_swing_calendar_command(
+    start: Annotated[str, typer.Option(help="First civil date (YYYY-MM-DD)")],
+    end: Annotated[str, typer.Option(help="Last civil date (YYYY-MM-DD)")],
+    output_file: Annotated[Path, typer.Option(help="New report JSON file")],
+    calendar_file: Annotated[
+        Path | None, typer.Option(help="Independently supplied NSE CM calendar CSV")
+    ] = None,
+    data_dir: Path = POINT_IN_TIME_DATA_DIR_OPTION,
+) -> None:
+    """Reconcile the swing calendar without evaluating instruments or returns."""
+    try:
+        result = audit_swing_calendar(
+            data_dir, date.fromisoformat(start), date.fromisoformat(end), calendar_file
+        )
+        write_swing_calendar_audit(result, output_file)
+    except (OSError, ValueError, csv.Error) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    print(f"Verdict: {result['verdict']}; report: {output_file}")
+    if result["verdict"] == VERDICT_BLOCKED:
+        raise typer.Exit(code=1)
 
 
 @app.command("build-research-inputs-eq-panel")
