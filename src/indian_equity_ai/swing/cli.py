@@ -26,6 +26,12 @@ from indian_equity_ai.swing.evaluate import (
     load_replay_result,
     write_evaluation,
 )
+from indian_equity_ai.swing.paper import (
+    PaperOperationError,
+    latest_paper_run,
+    render_paper_status,
+    run_paper_day,
+)
 from indian_equity_ai.swing.replay_io import write_replay_result
 from indian_equity_ai.swing.reviewer import (
     RecordedReviewer,
@@ -101,6 +107,13 @@ PROMPT_REVISION_OPTION = typer.Option(
 MAX_CALLS_OPTION = typer.Option(100, "--max-calls")
 MAX_COST_OPTION = typer.Option(1.0, "--max-cost-usd")
 TIMEOUT_OPTION = typer.Option(30, "--timeout-seconds")
+PAPER_MODE_OPTION = typer.Option(..., "--mode")
+PAPER_AS_OF_OPTION = typer.Option(..., "--as-of")
+PAPER_FIXTURE_OPTION = typer.Option(..., "--fixture")
+PAPER_EVALUATION_OPTION = typer.Option(..., "--evaluation")
+PAPER_PROTOCOL_OPTION = typer.Option(..., "--protocol")
+PAPER_APPROVAL_OPTION = typer.Option(..., "--approval")
+PAPER_ROOT_OPTION = typer.Option(Path("data/processed/swing/paper"), "--state-dir")
 
 
 @app.command("demo")
@@ -285,3 +298,45 @@ def evaluate(
         f"promotion-eligible={str(result.promotion_eligible).lower()}"
     )
     typer.echo(f"Report: {report}")
+
+
+@app.command("daily")
+def daily(
+    mode: str = PAPER_MODE_OPTION,
+    as_of: date = PAPER_AS_OF_OPTION,
+    fixture: Path = PAPER_FIXTURE_OPTION,
+    evaluation: Path = PAPER_EVALUATION_OPTION,
+    protocol: Path = PAPER_PROTOCOL_OPTION,
+    approval: Path = PAPER_APPROVAL_OPTION,
+    state_dir: Path = PAPER_ROOT_OPTION,
+) -> None:
+    """Run one approved, offline-only supervised paper session."""
+    if mode != "paper":
+        typer.echo("Only mode=paper is implemented; live operation is unavailable", err=True)
+        raise typer.Exit(code=1)
+    try:
+        run = run_paper_day(
+            fixture, evaluation, protocol, approval, state_dir, as_of
+        )
+    except (PaperOperationError, ReplayError, OSError, ValueError) as exc:
+        typer.echo(f"Swing paper run blocked: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(
+        f"Swing paper: {run.run_status}; as-of={run.as_of}; "
+        f"outstanding-exits={run.outstanding_exit_count}"
+    )
+    typer.echo(f"State: {state_dir / 'paper' / as_of.isoformat()}")
+
+
+@app.command("status")
+def status(state_dir: Path = PAPER_ROOT_OPTION) -> None:
+    """Read the latest hash-verified paper state without mutating it."""
+    try:
+        run = latest_paper_run(state_dir)
+    except (PaperOperationError, OSError, ValueError, KeyError) as exc:
+        typer.echo(f"Swing status blocked: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    if run is None:
+        typer.echo("No completed paper session.")
+        return
+    typer.echo(render_paper_status(run))

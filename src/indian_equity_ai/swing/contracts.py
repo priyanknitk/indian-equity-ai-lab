@@ -487,6 +487,42 @@ class EvaluationResult(StrictRecord):
     promotion_eligible: bool
 
 
+class PaperApproval(StrictRecord):
+    schema_version: Literal[1]
+    approval_id: NonEmpty
+    approved_by: NonEmpty
+    approved_on: date
+    mode: Literal["paper"]
+    protocol_hash: Digest
+    evaluation_hash: Digest
+    replay_chain: Digest
+    manual_entry_pause_required: bool = True
+    expires_on: date | None = None
+
+    @model_validator(mode="after")
+    def valid_expiry(self):
+        if self.expires_on is not None and self.expires_on < self.approved_on:
+            raise ValueError("paper approval cannot expire before approval")
+        return self
+
+
+class PaperRun(StrictRecord):
+    schema_version: Literal[1]
+    approval_id: NonEmpty
+    as_of: date
+    mode: Literal["paper"]
+    replay: ReplayResult
+    evaluation_hash: Digest
+    protocol_hash: Digest
+    previous_paper_chain: Digest | None
+    paper_chain: Digest
+    last_complete_session: date
+    outstanding_exit_count: int
+    model_spend_usd: Decimal
+    run_status: Literal["PAPER_COMPLETE", "PAPER_PAUSED"]
+    exceptions: tuple[NonEmpty, ...] = ()
+
+
 def canonical_hash(record: BaseModel) -> str:
     """Hash a model's canonical JSON without paths or volatile runtime metadata."""
     payload = json.dumps(

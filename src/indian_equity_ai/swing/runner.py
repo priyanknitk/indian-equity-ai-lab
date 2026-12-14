@@ -38,8 +38,8 @@ def _accept_all(reviews: Sequence[Review]) -> tuple[Review, ...]:
 
 
 def _validate_sessions(fixture: ReplayFixture) -> None:
-    if len(fixture.sessions) < 2:
-        raise ReplayError("Replay requires at least two sessions")
+    if not fixture.sessions:
+        raise ReplayError("Replay requires at least one session")
     for previous, current in zip(fixture.sessions, fixture.sessions[1:]):
         if previous.next_session != current.session:
             raise ReplayError(
