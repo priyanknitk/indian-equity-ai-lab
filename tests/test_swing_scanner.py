@@ -304,6 +304,50 @@ def test_missing_or_late_essential_evidence_blocks(scanner_inputs, tmp_path):
         scan_as_of(**blocked)
 
 
+def test_historical_mode_accepts_retained_official_bhavcopy_archive_without_receipt(
+    scanner_inputs, tmp_path
+):
+    data_dir = Path(scanner_inputs["data_dir"])
+    archive_root = data_dir.parent / "source" / "nse_cm_bhavcopy"
+    for day in _sessions():
+        partition = (
+            data_dir / "provider=nse_cm_all_series" / "interval=1d"
+            / f"year={day.year}" / f"date={day.isoformat()}.parquet"
+        )
+        archive_name = f"BhavCopy_NSE_CM_0_0_0_{day.strftime('%Y%m%d')}_F_0000.csv.zip"
+        archive = (
+            archive_root / f"year={day.year}" / f"month={day.month:02d}"
+            / f"day={day.day:02d}" / archive_name
+        )
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        archive.write_bytes(f"official:{day}".encode())
+        partition.with_suffix(".manifest.json").write_text(json.dumps({
+            "trading_date": day.isoformat(),
+            "source_file": archive_name,
+            "source_url": "https://nsearchives.nseindia.com/content/cm/" + archive_name,
+            "source_archive_sha256": _sha(archive),
+            "target_sha256": _sha(partition),
+        }))
+    evidence = json.loads(Path(scanner_inputs["evidence_file"]).read_text())
+    evidence["versions"] = [
+        version for version in evidence["versions"] if version["kind"] != "bhavcopy"
+    ]
+    Path(scanner_inputs["evidence_file"]).write_text(json.dumps(evidence))
+
+    historical = scan_as_of(**scanner_inputs)
+    assert historical.snapshot.rejection_reasons == (
+        "historical_archive_assumption:bhavcopy",
+    )
+    output = tmp_path / "historical-output"
+    write_scan_result(historical, output)
+    assert "Historical-source assumptions" in (output / "report.md").read_text()
+    assert json.loads((output / "manifest.json").read_text())[
+        "historical_source_assumptions"
+    ] == ["historical_archive_assumption:bhavcopy"]
+    with pytest.raises(SnapshotBlocked):
+        scan_as_of(**scanner_inputs | {"mode": "prospective"})
+
+
 def test_split_adjustment_uses_only_resolved_actions_known_by_cutoff(scanner_inputs):
     actions = Path(scanner_inputs["actions_file"])
     resolutions = Path(scanner_inputs["resolutions_file"])

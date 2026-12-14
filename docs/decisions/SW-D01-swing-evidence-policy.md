@@ -29,7 +29,8 @@ See the [swing proposal](../swing-trading-proposal.md) and [charter](../project-
   schedule approved before scored use. Without a valid cutoff, report
   `cutoff_unset`. Do not move a cutoff to rescue late evidence, or admit
   next-morning revisions under this decision.
-- **Decision-time evidence:** Historical data qualifies only with
+- **Decision-time evidence:** Except for the historical Bhavcopy exception
+  defined in ST-D02, decision data qualifies for scored use only with
   independently verifiable publication of the **exact input version** by the
   cutoff or validated contemporaneous capture of that version. Prospective
   decisions require actual append-only capture by the cutoff. The comparison
@@ -40,7 +41,12 @@ See the [swing proposal](../swing-trading-proposal.md) and [charter](../project-
   A valid post-cutoff correction does not replace a valid earlier version;
   unresolved contradictory versions eligible at the same cutoff are
   conflicts. Known-late versions and missing timestamp proof are distinct
-  reasons, neither usable for that decision.
+  reasons, neither usable for that scored decision. A retained official NSE CM
+  Bhavcopy archive may support explicitly labeled historical diagnostics when
+  its source URL, filename, trading date, original archive hash and normalized
+  target hash all match. The label must be
+  `historical_archive_assumption`; it does not establish the exact publication
+  instant and must not be presented as a prospective or confirmatory claim.
 - **Opening evidence:** Determine restrictions effective at the attempted
   open independently of the T cutoff. Require exact identity and relevant
   phase, status, band and lot/tick evidence before classifying the open as

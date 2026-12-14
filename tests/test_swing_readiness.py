@@ -15,7 +15,9 @@ from indian_equity_ai.reference.swing_versions import EvidenceManifest
 AS_OF = date(2025, 12, 22)
 
 
-def _setup_local_like_fixture(root: Path) -> dict[str, Path]:
+def _setup_local_like_fixture(
+    root: Path, *, retained_official_archives: bool = False
+) -> dict[str, Path]:
     cal = root / "candidate.csv"
     cal.write_text(
         "date,kind,open_at,close_at,cutoff_at,source_ref\n"
@@ -61,6 +63,30 @@ def _setup_local_like_fixture(root: Path) -> dict[str, Path]:
             }),
             encoding="utf-8",
         )
+        if retained_official_archives:
+            archive_name = f"BhavCopy_NSE_CM_0_0_0_{day_str.replace('-', '')}_F_0000.csv.zip"
+            archive = (
+                root / "source" / "nse_cm_bhavcopy" / f"year={date.fromisoformat(day_str).year}"
+                / f"month={date.fromisoformat(day_str).month:02d}"
+                / f"day={date.fromisoformat(day_str).day:02d}" / archive_name
+            )
+            archive.parent.mkdir(parents=True, exist_ok=True)
+            archive.write_bytes(f"official-archive:{day_str}".encode())
+            part.with_suffix(".manifest.json").write_text(json.dumps({
+                "trading_date": day_str,
+                "retrieved_at_utc": "2026-12-13T14:20:06+00:00",
+                "source_file": archive_name,
+                "source_url": (
+                    "https://nsearchives.nseindia.com/content/cm/"
+                    + archive_name
+                ),
+                "source_archive_sha256": __import__("hashlib").sha256(
+                    archive.read_bytes()
+                ).hexdigest(),
+                "target_sha256": __import__("hashlib").sha256(
+                    part.read_bytes()
+                ).hexdigest(),
+            }), encoding="utf-8")
     status = root / "status.csv"
     status.write_text(
         "observation_date,exchange,segment,symbol,series,isin,exchange_instrument_id,"
@@ -129,7 +155,7 @@ def test_readiness_enumerates_blockers_and_writes_deterministic_package(tmp_path
     st02_blockers = set(report["gates"]["st02_scan"]["blockers"])
     assert {
         "insufficient_calendar_sessions",
-        "missing_evidence_manifest",
+        "historical_bhavcopy_archive_verification_failed",
         "missing_instrument_class_file",
         "unresolved_corporate_action_in_window",
     }.issubset(st02_blockers)
@@ -138,13 +164,10 @@ def test_readiness_enumerates_blockers_and_writes_deterministic_package(tmp_path
     assert usability["nse_cm_all_series"]["can_contribute_to_offline_diagnostics"] is True
     assert usability["nse_cm_all_series"]["can_contribute_to_real_scan"] is False
     assert (
-        "retrospective_retrieval_without_publication_proof"
+        "as_of_evidence:archive_verification_failed"
         in usability["nse_cm_all_series"]["reasons_cannot_contribute"]
     )
-    assert (
-        "retrospective_retrieval_without_publication_proof"
-        in usability["nse_mii_security_status"]["reasons_cannot_contribute"]
-    )
+    assert usability["nse_mii_security_status"]["can_contribute_to_real_scan"] is True
     assert usability["tejhq"]["can_contribute_to_real_scan"] is False
     assert usability["nse_bhavcopy_legacy"]["can_contribute_to_real_scan"] is False
 
@@ -198,3 +221,29 @@ def test_readiness_flags_tampered_capture_store(tmp_path):
     report = json.loads((out / "readiness_report.json").read_text(encoding="utf-8"))
     assert "invalid_capture_store" in report["gates"]["st02_scan"]["blockers"]
     assert report["capture_store"]["status"] == "invalid"
+
+
+def test_historical_readiness_accepts_hash_bound_official_archive_without_receipt(tmp_path):
+    fixture = _setup_local_like_fixture(tmp_path, retained_official_archives=True)
+    out = tmp_path / "archive-readiness"
+
+    run = CliRunner().invoke(app, [
+        "swing", "readiness",
+        "--as-of", AS_OF.isoformat(),
+        "--data-dir", str(fixture["data_dir"]),
+        "--calendar-file", str(fixture["calendar_file"]),
+        "--status-observations", str(fixture["status_file"]),
+        "--actions-file", str(fixture["actions_file"]),
+        "--resolutions-file", str(fixture["resolutions_file"]),
+        "--required-sessions", "3",
+        "--output-dir", str(out),
+    ])
+
+    assert run.exit_code == 1, run.output
+    report = json.loads((out / "readiness_report.json").read_text())
+    bhavcopy = report["evidence_manifest"]["st02_evidence"]["bhavcopy"]
+    assert bhavcopy["status"] == "historical_archive_assumption"
+    assert bhavcopy["hash_matches_local_input"] is True
+    assert "evidence_not_timely:bhavcopy:missing_version" not in (
+        report["gates"]["st02_scan"]["blockers"]
+    )

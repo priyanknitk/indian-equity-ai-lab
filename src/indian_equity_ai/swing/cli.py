@@ -328,8 +328,10 @@ def scan(
     try:
         if capture_dir is not None and evidence_file is not None:
             raise SnapshotBlocked("Supply either --evidence-file or --capture-dir, not both")
-        if capture_dir is None and evidence_file is None:
-            raise SnapshotBlocked("Supply either --evidence-file or --capture-dir")
+        if capture_dir is None and evidence_file is None and prospective:
+            raise SnapshotBlocked(
+                "Prospective scans require either --evidence-file or --capture-dir"
+            )
 
         resolved_evidence = evidence_file
         resolved_status = status_file
@@ -367,7 +369,6 @@ def scan(
                     "Supply --instrument-class-file (or use --capture-dir with timely capture)"
                 )
 
-        assert resolved_evidence is not None
         assert resolved_status is not None
         assert resolved_class is not None
         assert resolved_actions is not None

@@ -10,6 +10,10 @@ from pathlib import Path
 import polars as pl
 
 from indian_equity_ai.reference.point_in_time_universe import read_exact_mii_membership
+from indian_equity_ai.reference.swing_archive import (
+    HistoricalArchiveError,
+    verify_historical_bhavcopy_archive,
+)
 from indian_equity_ai.reference.swing_calendar import (
     SESSION_KINDS,
     CalendarDay,
@@ -165,9 +169,23 @@ def _selected_evidence(
     mode: AuditMode,
     expected_hashes: dict[EvidenceKind, str],
     prior_bhavcopy_hashes: dict[date, str],
+    historical_bhavcopy_target_hashes: dict[date, str] | None = None,
 ) -> dict[str, str]:
     selected: dict[str, str] = {}
     for kind in REQUIRED_EVIDENCE:
+        if mode == "historical" and not versions.get((kind, as_of)):
+            target_hash = expected_hashes[kind]
+            if kind == "bhavcopy":
+                if historical_bhavcopy_target_hashes is None:
+                    raise SnapshotBlocked(
+                        "Historical Bhavcopy archive verification was not supplied"
+                    )
+                if historical_bhavcopy_target_hashes.get(as_of) != target_hash:
+                    raise SnapshotBlocked(
+                        "Historical Bhavcopy archive target hash does not match the partition"
+                    )
+            selected[kind] = target_hash
+            continue
         audit = audit_versions(versions.get((kind, as_of), {}), cutoff, mode)
         if audit["status"] != "timely_attested":
             raise SnapshotBlocked(
@@ -222,12 +240,51 @@ def _read_bars(path: Path, day: date) -> pl.DataFrame:
     return frame.filter(pl.col("series") == "EQ")
 
 
+def _validate_historical_source_urls(
+    kinds: set[EvidenceKind], status_file: Path, actions_file: Path, as_of: date
+) -> None:
+    checks = {
+        "mii": (
+            status_file,
+            "observation_date",
+            "https://www.nseindia.in/all-reports",
+        ),
+        "corporate_actions": (
+            actions_file,
+            "ex_date",
+            "https://www.nseindia.in/companies-listing/corporate-filings-actions",
+        ),
+    }
+    for kind, (path, date_column, official_url) in checks.items():
+        if kind not in kinds:
+            continue
+        frame = pl.scan_csv(
+            path,
+            try_parse_dates=True,
+            schema_overrides={date_column: pl.Date},
+        ).filter(pl.col(date_column) <= as_of)
+        if kind == "mii":
+            frame = frame.filter(pl.col(date_column) == as_of)
+        urls = frame.select("source_url").unique().collect()["source_url"].to_list()
+        unexpected = sorted({
+            str(value).strip() for value in urls
+            if str(value).strip() and str(value).strip() != official_url
+        })
+        if unexpected:
+            raise SnapshotBlocked(
+                f"Historical {kind} source URL is not the expected official NSE source: "
+                f"{', '.join(unexpected[:3])}"
+            )
+        if not urls:
+            raise SnapshotBlocked(f"Historical {kind} input has no source URL rows")
+
+
 def build_as_of_snapshot(
     as_of: date,
     data_dir: Path,
     status_file: Path,
     calendar_file: Path,
-    evidence_file: Path,
+    evidence_file: Path | None,
     instrument_class_file: Path,
     actions_file: Path,
     resolutions_file: Path,
@@ -260,8 +317,17 @@ def build_as_of_snapshot(
         else {}
     )
     _, versions = load_evidence_versions(evidence_file)
+    historical_bhavcopy: dict[date, str] = {}
+    if mode == "historical" and not versions.get(("bhavcopy", as_of)):
+        for day in sessions:
+            try:
+                archive = verify_historical_bhavcopy_archive(data_dir, day)
+            except HistoricalArchiveError as exc:
+                raise SnapshotBlocked(str(exc)) from exc
+            historical_bhavcopy[day] = archive.target_sha256
     selected = _selected_evidence(
-        versions, as_of, sessions, cutoff, mode, expected_hashes, prior_bhavcopy_hashes
+        versions, as_of, sessions, cutoff, mode, expected_hashes, prior_bhavcopy_hashes,
+        historical_bhavcopy,
     )
     members = read_exact_mii_membership(status_file, as_of, as_of, ("EQ",)).get(as_of)
     if members is None or members.is_empty():
@@ -297,6 +363,20 @@ def build_as_of_snapshot(
         *source_hashes,
         str(required_sessions),
     ])
+    historical_assumptions = tuple(
+        f"historical_archive_assumption:{kind}"
+        for kind in REQUIRED_EVIDENCE
+        if mode == "historical" and not versions.get((kind, as_of))
+    )
+    _validate_historical_source_urls(
+        {
+            kind for kind in REQUIRED_EVIDENCE
+            if mode == "historical" and not versions.get((kind, as_of))
+        },
+        status_file,
+        actions_file,
+        as_of,
+    )
     snapshot_id = (
         f"snapshot-{as_of.isoformat()}-{hashlib.sha256(identity_material.encode()).hexdigest()}"
     )
@@ -309,6 +389,7 @@ def build_as_of_snapshot(
             source_hashes=source_hashes,
             evidence_version_hashes=dict(selected),
             evidence_status="complete",
+            rejection_reasons=historical_assumptions,
         ),
         as_of=as_of,
         next_session=next_session,

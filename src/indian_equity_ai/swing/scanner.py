@@ -278,7 +278,7 @@ def scan_as_of(
     data_dir: Path,
     status_file: Path,
     calendar_file: Path,
-    evidence_file: Path,
+    evidence_file: Path | None,
     instrument_class_file: Path,
     actions_file: Path,
     resolutions_file: Path,
@@ -389,6 +389,11 @@ def write_scan_result(result: ScanResult, output_dir: Path) -> Path:
                 )
         else:
             report_lines.append("No breakout candidates qualified.")
+        if result.snapshot.rejection_reasons:
+            report_lines.extend(["", "## Historical-source assumptions", ""])
+            report_lines.extend(
+                f"- `{reason}`" for reason in result.snapshot.rejection_reasons
+            )
         report_lines.extend([
             "",
             "> Diagnostic only. A qualified scan does not establish fills, returns, or edge.",
@@ -407,6 +412,7 @@ def write_scan_result(result: ScanResult, output_dir: Path) -> Path:
             "snapshot_id": result.snapshot.snapshot_id,
             "source_hashes": list(result.snapshot.source_hashes),
             "evidence_version_hashes": result.snapshot.evidence_version_hashes,
+            "historical_source_assumptions": list(result.snapshot.rejection_reasons),
             "output_hashes": output_hashes,
         }
         (staging / "manifest.json").write_text(

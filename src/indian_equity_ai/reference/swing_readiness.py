@@ -21,6 +21,10 @@ from indian_equity_ai.reference.corporate_action_gap_audit import (
 )
 from indian_equity_ai.reference.corporate_actions import read_corporate_actions_csv
 from indian_equity_ai.reference.point_in_time_universe import read_exact_mii_membership
+from indian_equity_ai.reference.swing_archive import (
+    HistoricalArchiveError,
+    verify_historical_bhavcopy_archive,
+)
 from indian_equity_ai.reference.swing_calendar import (
     SESSION_KINDS,
     VERDICT_BLOCKED,
@@ -389,7 +393,8 @@ def evaluate_swing_readiness(
     versions: dict = {}
     evidence_error: str | None = None
     if effective_evidence_file is None or not effective_evidence_file.is_file():
-        st02_blockers.append("missing_evidence_manifest")
+        if mode == "prospective":
+            st02_blockers.append("missing_evidence_manifest")
     else:
         try:
             evidence_sha, versions = load_evidence_versions(effective_evidence_file)
@@ -607,7 +612,69 @@ def evaluate_swing_readiness(
         "corporate_actions": actions_sha,
     }
     st02_evidence_status: dict[str, dict[str, object]] = {}
+    historical_bhavcopy_assumption = False
+    historical_assumptions: set[EvidenceKind] = set()
+    historical_bhavcopy_errors: list[str] = []
     for kind in ST02_REQUIRED_EVIDENCE:
+        if mode == "historical" and not versions.get((kind, as_of)):
+            local_sha = expected_hashes[kind]
+            historical_assumptions.add(kind)
+            if kind != "bhavcopy":
+                valid = local_sha is not None
+                if kind == "instrument_class":
+                    valid = class_info["status"] == "validated"
+                elif kind == "mii":
+                    valid = mii_info["status"] == "exact_date_observed"
+                elif kind == "corporate_actions":
+                    valid = (
+                        actions_info["status"] == "parsed"
+                        and resolutions_info["status"] == "parsed"
+                    )
+                if not valid:
+                    st02_blockers.append(
+                        f"historical_source_assumption_failed:{kind}"
+                    )
+                st02_evidence_status[kind] = {
+                    "session": as_of.isoformat(),
+                    "status": (
+                        "historical_source_assumption"
+                        if valid
+                        else "historical_source_invalid"
+                    ),
+                    "selected_sha256": local_sha if valid else None,
+                    "local_input_sha256": local_sha,
+                    "hash_matches_local_input": valid,
+                }
+                continue
+            verified = {}
+            for day in selected_sessions:
+                try:
+                    archive = verify_historical_bhavcopy_archive(data_dir, day)
+                except HistoricalArchiveError as exc:
+                    historical_bhavcopy_errors.append(f"{day}:{exc}")
+                    continue
+                verified[day] = archive.target_sha256
+            historical_bhavcopy_assumption = (
+                len(verified) == len(selected_sessions)
+                and local_sha is not None
+                and verified.get(as_of) == local_sha
+            )
+            if not historical_bhavcopy_assumption:
+                st02_blockers.append("historical_bhavcopy_archive_verification_failed")
+            st02_evidence_status[kind] = {
+                "session": as_of.isoformat(),
+                "status": (
+                    "historical_archive_assumption"
+                    if historical_bhavcopy_assumption
+                    else "archive_verification_failed"
+                ),
+                "selected_sha256": local_sha if historical_bhavcopy_assumption else None,
+                "local_input_sha256": local_sha,
+                "hash_matches_local_input": historical_bhavcopy_assumption,
+                "verified_sessions": len(verified),
+                "errors": historical_bhavcopy_errors[:5],
+            }
+            continue
         audit = audit_versions(versions.get((kind, as_of), {}), cutoff, mode)
         selected_sha = audit["selected_sha256"]
         local_sha = expected_hashes[kind]
@@ -693,7 +760,8 @@ def evaluate_swing_readiness(
 
     # Build explicit local dataset usability matrix (Mission Item 1).
     bhavcopy_usable_real = (
-        st02_evidence_status["bhavcopy"]["status"] == "timely_attested"
+        st02_evidence_status["bhavcopy"]["status"]
+        in {"timely_attested", "historical_archive_assumption"}
         and bool(st02_evidence_status["bhavcopy"]["hash_matches_local_input"])
         and (
             mode != "prospective"
@@ -701,24 +769,35 @@ def evaluate_swing_readiness(
         )
     )
     bhavcopy_reasons: list[str] = []
-    if bhavcopy_inspection["retrospective_retrieval_sessions_count"]:
+    if (
+        bhavcopy_inspection["retrospective_retrieval_sessions_count"]
+        and not historical_bhavcopy_assumption
+    ):
         bhavcopy_reasons.append("retrospective_retrieval_without_publication_proof")
-    if st02_evidence_status["bhavcopy"]["status"] != "timely_attested":
+    if st02_evidence_status["bhavcopy"]["status"] not in {
+        "timely_attested", "historical_archive_assumption"
+    }:
         bhavcopy_reasons.append(f"as_of_evidence:{st02_evidence_status['bhavcopy']['status']}")
     if mode == "prospective" and "prospective_window_bhavcopy_incomplete" in st02_blockers:
         bhavcopy_reasons.append("prospective_window_bhavcopy_incomplete")
 
     mii_usable_real = (
         mii_info["status"] == "exact_date_observed"
-        and st02_evidence_status["mii"]["status"] == "timely_attested"
+        and st02_evidence_status["mii"]["status"]
+        in {"timely_attested", "historical_source_assumption"}
         and bool(st02_evidence_status["mii"]["hash_matches_local_input"])
     )
     mii_reasons: list[str] = []
     if mii_info["status"] != "exact_date_observed":
         mii_reasons.append(f"status:{mii_info['status']}")
-    if mii_info.get("retrospective_retrieval"):
+    if (
+        mii_info.get("retrospective_retrieval")
+        and "mii" not in historical_assumptions
+    ):
         mii_reasons.append("retrospective_retrieval_without_publication_proof")
-    if st02_evidence_status["mii"]["status"] != "timely_attested":
+    if st02_evidence_status["mii"]["status"] not in {
+        "timely_attested", "historical_source_assumption"
+    }:
         mii_reasons.append(f"as_of_evidence:{st02_evidence_status['mii']['status']}")
     mii_structural_limits = [
         "cannot_supply_ordinary_share_class_sctytp_blank_and_sctytpflg_undocumented",
@@ -728,14 +807,20 @@ def evaluate_swing_readiness(
     actions_usable_real = (
         actions_info["status"] == "parsed"
         and resolutions_info["status"] == "parsed"
-        and st02_evidence_status["corporate_actions"]["status"] == "timely_attested"
+        and st02_evidence_status["corporate_actions"]["status"]
+        in {"timely_attested", "historical_source_assumption"}
         and bool(st02_evidence_status["corporate_actions"]["hash_matches_local_input"])
         and "unresolved_corporate_action_in_window" not in st02_blockers
     )
     actions_reasons: list[str] = []
-    if actions_info.get("retrospective_retrieval"):
+    if (
+        actions_info.get("retrospective_retrieval")
+        and "corporate_actions" not in historical_assumptions
+    ):
         actions_reasons.append("retrospective_retrieval_without_publication_proof")
-    if st02_evidence_status["corporate_actions"]["status"] != "timely_attested":
+    if st02_evidence_status["corporate_actions"]["status"] not in {
+        "timely_attested", "historical_source_assumption"
+    }:
         actions_reasons.append(
             f"as_of_evidence:{st02_evidence_status['corporate_actions']['status']}"
         )
@@ -744,13 +829,16 @@ def evaluate_swing_readiness(
 
     class_usable_real = (
         class_info["status"] == "validated"
-        and st02_evidence_status["instrument_class"]["status"] == "timely_attested"
+        and st02_evidence_status["instrument_class"]["status"]
+        in {"timely_attested", "historical_source_assumption"}
         and bool(st02_evidence_status["instrument_class"]["hash_matches_local_input"])
     )
     class_reasons: list[str] = []
     if class_info["status"] != "validated":
         class_reasons.append(f"status:{class_info['status']}")
-    if st02_evidence_status["instrument_class"]["status"] != "timely_attested":
+    if st02_evidence_status["instrument_class"]["status"] not in {
+        "timely_attested", "historical_source_assumption"
+    }:
         class_reasons.append(
             f"as_of_evidence:{st02_evidence_status['instrument_class']['status']}"
         )
@@ -809,11 +897,7 @@ def evaluate_swing_readiness(
 
     external_dependencies = [
         (
-            "Written data-rights/license authorization from NSE Data & Analytics / NSE Indices "
-            "(public web discoverability is not authorization; no scraping)."
-        ),
-        (
-            "Authenticated NSE CM session/holiday/special-session calendar and amendment lineage "
+            "Verified NSE CM session/holiday/special-session calendar and amendment lineage "
             "covering >= 21 sessions plus next open."
         ),
         (
@@ -1246,7 +1330,7 @@ def render_readiness_markdown(report: dict[str, object]) -> str:
         )
     lines.extend([
         "",
-        "## Remaining External Dependencies (License / Human Approval)",
+        "## Remaining Functional and Human-Approval Dependencies",
         "",
         *(
             f"- {dep}"

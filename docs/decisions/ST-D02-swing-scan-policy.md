@@ -27,20 +27,30 @@ Approve the plan defaults:
 - Treat incomplete essential observations as a blocked run, not an empty
   candidate list. Date-only inputs may produce diagnostics, not decisions.
 
+Historical-mode Bhavcopy may use a retained official NSE CM archive without a
+separate publication receipt only when the original archive is present, its
+archive byte hash and normalized target hash match the ingestion sidecar, its
+trading date and filename match, and its source URL is the official NSE CM
+archive. The result is labeled `historical_archive_assumption`. This permits
+practical historical diagnostics without proving the exact publication
+instant. Prospective mode still requires actual capture before cutoff.
+
 ## Evidence gate
 
-Before a real-data scan, the snapshot must contain timely, exact-version
-evidence for MII status, the Bhavcopy payload, instrument class and corporate
-actions. A missing essential source, unresolved conflict, late/unproven version,
-wrong series, or unresolved identity blocks the run.
+Before a real-data scan, the snapshot must contain exact-version MII status,
+instrument class and corporate-action evidence. Bhavcopy must either be
+capture/publication-qualified or satisfy the retained-official-archive rule
+above. A missing essential source, unresolved conflict, wrong series, or
+unresolved identity blocks the run.
 
 ## Alternatives rejected
 
 - SM inclusion without its own classification and capacity audit.
 - A weekday calendar or nearest-date identity/status fallback.
 - A `close >` boundary accepted as `>=`.
-- Substituting another provider, series, or a later revision when the cutoff
-  version is missing.
+- Substituting another provider or series.
+- Substituting a later Bhavcopy revision without verified original source
+  bytes and matching hashes.
 
 ## Enforcement
 
