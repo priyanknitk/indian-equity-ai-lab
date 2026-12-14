@@ -230,6 +230,9 @@ def scan_snapshot(
             prior_range_high_paise=_paise(prior_high),
             raw_reference_close_paise=_paise(Decimal(str(bars[-1][1]["close"]))),
             adjusted_close_paise=_paise(close),
+            trailing_adjusted_closes_paise=tuple(
+                _paise(adjusted[day]["close"]) for day in inputs.sessions
+            ),
             breakout_score=score,
             trailing_turnover_inr=int(
                 average_turnover.to_integral_value(rounding=ROUND_HALF_UP)
@@ -300,7 +303,14 @@ def scan_as_of(
 def _candidate_row(candidate: Candidate) -> dict[str, object]:
     row = candidate.model_dump(mode="json")
     identity = row.pop("identity")
-    return {**row, **identity, "evidence_ids": json.dumps(row["evidence_ids"])}
+    return {
+        **row,
+        **identity,
+        "evidence_ids": json.dumps(row["evidence_ids"]),
+        "trailing_adjusted_closes_paise": json.dumps(
+            row["trailing_adjusted_closes_paise"]
+        ),
+    }
 
 
 def write_scan_result(result: ScanResult, output_dir: Path) -> Path:
@@ -326,6 +336,7 @@ def write_scan_result(result: ScanResult, output_dir: Path) -> Path:
                 "prior_range_high_paise": pl.Int64,
                 "raw_reference_close_paise": pl.Int64,
                 "adjusted_close_paise": pl.Int64,
+                "trailing_adjusted_closes_paise": pl.String,
                 "breakout_score": pl.Float64,
                 "trailing_turnover_inr": pl.Int64,
                 "rank": pl.Int64,

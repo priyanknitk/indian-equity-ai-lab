@@ -6,16 +6,26 @@ import json
 import shutil
 import tempfile
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import typer
 from polars.exceptions import PolarsError
 
+from indian_equity_ai.swing.contracts import ReviewBudget
 from indian_equity_ai.swing.daily import (
     DemoInputError,
     build_demo_report,
     load_demo_input,
     render_daily_report,
+)
+from indian_equity_ai.swing.reviewer import (
+    RecordedReviewer,
+    ReviewerError,
+    load_scan_candidates,
+    recorded_model_metadata,
+    review_candidates,
+    write_review_result,
 )
 from indian_equity_ai.swing.scanner import scan_as_of, write_scan_result
 from indian_equity_ai.swing.snapshot import SnapshotBlocked
@@ -48,6 +58,25 @@ PROSPECTIVE_OPTION = typer.Option(
     "--prospective",
     help="Require local capture receipts rather than historical publication proof",
 )
+REVIEWER_OPTION = typer.Option(
+    "recorded",
+    "--reviewer",
+    help="Offline reviewer adapter; only 'recorded' is enabled by the CLI",
+)
+RECORDED_OPTION = typer.Option(..., "--recorded", help="Versioned JSONL review cache")
+SNAPSHOT_OPTION = typer.Option(..., "--snapshot", help="Completed swing scan directory")
+REVIEW_OUTPUT_OPTION = typer.Option(..., "--output-dir")
+MODEL_REVISION_OPTION = typer.Option(
+    "recorded-v1", "--model-revision", help="Caller-supplied model revision"
+)
+PROMPT_REVISION_OPTION = typer.Option(
+    "swing-review-prompt-v1",
+    "--prompt-revision",
+    help="Versioned prompt contract revision",
+)
+MAX_CALLS_OPTION = typer.Option(100, "--max-calls")
+MAX_COST_OPTION = typer.Option(1.0, "--max-cost-usd")
+TIMEOUT_OPTION = typer.Option(30, "--timeout-seconds")
 
 
 @app.command("demo")
@@ -129,5 +158,50 @@ def scan(
     typer.echo(
         "Swing scan: "
         + " -> ".join(f"{key}={value}" for key, value in result.coverage_funnel.items())
+    )
+    typer.echo(f"Report: {report}")
+
+
+@app.command("review")
+def review(
+    snapshot: Path = SNAPSHOT_OPTION,
+    output_dir: Path = REVIEW_OUTPUT_OPTION,
+    reviewer: str = REVIEWER_OPTION,
+    recorded: Path = RECORDED_OPTION,
+    model_revision: str = MODEL_REVISION_OPTION,
+    prompt_revision: str = PROMPT_REVISION_OPTION,
+    max_calls: int = MAX_CALLS_OPTION,
+    max_cost_usd: float = MAX_COST_OPTION,
+    timeout_seconds: int = TIMEOUT_OPTION,
+) -> None:
+    """Reproduce recorded AI candidate decisions without network access."""
+    if reviewer != "recorded":
+        typer.echo("Only the offline 'recorded' reviewer is enabled", err=True)
+        raise typer.Exit(code=1)
+    try:
+        snapshot_id, candidates = load_scan_candidates(snapshot)
+        if any(candidate.snapshot_id != snapshot_id for candidate in candidates):
+            raise ReviewerError("Candidate snapshot identity is inconsistent")
+        result = review_candidates(
+            candidates,
+            RecordedReviewer(recorded),
+            recorded_model_metadata(model_revision, prompt_revision),
+            ReviewBudget(
+                maximum_calls=max_calls,
+                maximum_cost_usd=Decimal(str(max_cost_usd)),
+                timeout_seconds=timeout_seconds,
+                maximum_retries=1,
+            ),
+            snapshot_id=snapshot_id,
+        )
+        report = write_review_result(result, output_dir)
+    except (
+        ReviewerError, OSError, ValueError, TypeError, KeyError, PolarsError, csv.Error
+    ) as exc:
+        typer.echo(f"Swing review blocked: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(
+        f"Swing review: {result.run_status}; accepted={result.accepted}; "
+        f"rejected={result.rejected}; failures={len(result.failures)}"
     )
     typer.echo(f"Report: {report}")

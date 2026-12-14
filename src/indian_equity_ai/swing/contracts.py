@@ -52,6 +52,7 @@ class Candidate(StrictRecord):
     prior_range_high_paise: Annotated[int, Field(gt=0)]
     raw_reference_close_paise: Annotated[int, Field(gt=0)]
     adjusted_close_paise: Annotated[int, Field(gt=0)]
+    trailing_adjusted_closes_paise: tuple[Annotated[int, Field(gt=0)], ...]
     breakout_score: Decimal
     trailing_turnover_inr: Annotated[int, Field(gt=0)]
     rank: Annotated[int, Field(gt=0)]
@@ -192,6 +193,71 @@ class ScanResult(StrictRecord):
     exclusions: tuple[CandidateExclusion, ...]
     coverage_funnel: dict[str, int]
     run_status: Literal["DIAGNOSTIC_SCAN"]
+
+
+class ReviewPacket(StrictRecord):
+    schema_version: Literal[1]
+    packet_id: NonEmpty
+    snapshot_id: NonEmpty
+    candidate_hash: Digest
+    prompt_revision: NonEmpty
+    candidate: Candidate
+    facts: tuple[NonEmpty, ...]
+
+
+class ModelMetadata(StrictRecord):
+    provider: NonEmpty
+    model_revision: NonEmpty
+    prompt_revision: NonEmpty
+    schema_revision: Literal[1] = 1
+    decoding: NonEmpty
+    data_rights: NonEmpty
+    permitted_fields: tuple[NonEmpty, ...]
+
+
+class ReviewBudget(StrictRecord):
+    maximum_calls: Annotated[int, Field(gt=0)] = 100
+    maximum_cost_usd: Decimal = Decimal("1.00")
+    timeout_seconds: Annotated[int, Field(gt=0)] = 30
+    maximum_retries: Annotated[int, Field(ge=0, le=1)] = 1
+
+    @field_validator("maximum_cost_usd")
+    @classmethod
+    def positive_cost(cls, value: Decimal) -> Decimal:
+        if value < 0:
+            raise ValueError("maximum_cost_usd cannot be negative")
+        return value
+
+
+class ReviewFailure(StrictRecord):
+    candidate_id: NonEmpty
+    cache_key: Digest
+    reason: NonEmpty
+    attempts: Annotated[int, Field(ge=1)]
+    transient: bool
+
+
+class ReviewTelemetry(StrictRecord):
+    candidate_id: NonEmpty
+    cache_key: Digest
+    cache_hit: bool
+    attempts: Annotated[int, Field(ge=1)]
+    latency_ms: Annotated[int, Field(ge=0)]
+    estimated_cost_usd: Decimal
+    input_tokens: Annotated[int, Field(ge=0)] = 0
+    output_tokens: Annotated[int, Field(ge=0)] = 0
+
+
+class ReviewResult(StrictRecord):
+    schema_version: Literal[1]
+    snapshot_id: NonEmpty
+    model: ModelMetadata
+    run_status: Literal["REVIEWS_VALIDATED", "DEGRADED_NO_AI_ENTRIES"]
+    reviews: tuple[Review, ...]
+    failures: tuple[ReviewFailure, ...]
+    telemetry: tuple[ReviewTelemetry, ...]
+    accepted: int
+    rejected: int
 
 
 def canonical_hash(record: BaseModel) -> str:
