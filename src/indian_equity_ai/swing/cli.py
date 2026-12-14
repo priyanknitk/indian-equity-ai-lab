@@ -19,6 +19,7 @@ from indian_equity_ai.swing.daily import (
     load_demo_input,
     render_daily_report,
 )
+from indian_equity_ai.swing.replay_io import write_replay_result
 from indian_equity_ai.swing.reviewer import (
     RecordedReviewer,
     ReviewerError,
@@ -27,6 +28,7 @@ from indian_equity_ai.swing.reviewer import (
     review_candidates,
     write_review_result,
 )
+from indian_equity_ai.swing.runner import ReplayError, load_replay_fixture, replay_fixture
 from indian_equity_ai.swing.scanner import scan_as_of, write_scan_result
 from indian_equity_ai.swing.snapshot import SnapshotBlocked
 
@@ -57,6 +59,13 @@ PROSPECTIVE_OPTION = typer.Option(
     False,
     "--prospective",
     help="Require local capture receipts rather than historical publication proof",
+)
+REPLAY_FIXTURE_OPTION = typer.Option(..., "--fixture")
+REPLAY_OUTPUT_OPTION = typer.Option(..., "--output-dir")
+REPLAY_REVIEWER_OPTION = typer.Option(
+    "recorded",
+    "--reviewer",
+    help="Offline fixture-backed reviewer; only 'recorded' is accepted",
 )
 REVIEWER_OPTION = typer.Option(
     "recorded",
@@ -203,5 +212,29 @@ def review(
     typer.echo(
         f"Swing review: {result.run_status}; accepted={result.accepted}; "
         f"rejected={result.rejected}; failures={len(result.failures)}"
+    )
+    typer.echo(f"Report: {report}")
+
+
+@app.command("replay")
+def replay(
+    fixture: Path = REPLAY_FIXTURE_OPTION,
+    output_dir: Path = REPLAY_OUTPUT_OPTION,
+    reviewer: str = REPLAY_REVIEWER_OPTION,
+) -> None:
+    """Replay paired books from a complete, offline recorded fixture."""
+    if reviewer != "recorded":
+        typer.echo("Only the offline 'recorded' reviewer is enabled", err=True)
+        raise typer.Exit(code=1)
+    try:
+        fixture_record = load_replay_fixture(fixture)
+        result = replay_fixture(fixture_record)
+        report = write_replay_result(result, fixture, output_dir)
+    except (ReplayError, OSError, ValueError, TypeError, KeyError) as exc:
+        typer.echo(f"Swing replay blocked: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(
+        f"Swing replay: {result.run_status}; "
+        f"state-chain={result.state_hashes['chain']}"
     )
     typer.echo(f"Report: {report}")

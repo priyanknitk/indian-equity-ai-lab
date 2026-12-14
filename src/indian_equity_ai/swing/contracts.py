@@ -368,6 +368,45 @@ class SessionTransition(StrictRecord):
     nav_paise: int | None
 
 
+class ReplaySession(StrictRecord):
+    session: date
+    next_session: date
+    next_entry_exit_session: date
+    candidates: tuple[RiskCandidate, ...]
+    ai_reviews: tuple[Review, ...]
+    quotes: tuple[OpenQuote, ...]
+    marks: dict[str, Annotated[int, Field(gt=0)]] = Field(default_factory=dict)
+    splits: dict[str, tuple[int, int]] = Field(default_factory=dict)
+
+
+class ReplayFixture(StrictRecord):
+    schema_version: Literal[1]
+    protocol_id: NonEmpty
+    policy: RiskPolicy
+    sessions: tuple[ReplaySession, ...]
+
+
+class BookReplay(StrictRecord):
+    book: Literal["baseline", "ai"]
+    initial_state: BookState
+    final_state: BookState
+    transitions: tuple[SessionTransition, ...]
+    decision_intents: dict[str, tuple[Intent, ...]]
+    risk_vetoes: dict[str, tuple[NonEmpty, ...]]
+
+
+class ReplayResult(StrictRecord):
+    schema_version: Literal[1]
+    protocol_id: NonEmpty
+    policy: RiskPolicy
+    sessions: tuple[date, ...]
+    baseline: BookReplay
+    ai: BookReplay
+    previous_state_hash: Digest | None = None
+    state_hashes: dict[str, Digest]
+    run_status: Literal["REPLAY_COMPLETE"]
+
+
 def canonical_hash(record: BaseModel) -> str:
     """Hash a model's canonical JSON without paths or volatile runtime metadata."""
     payload = json.dumps(
