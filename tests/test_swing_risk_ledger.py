@@ -386,6 +386,36 @@ def test_insufficient_cash_at_open_and_nav_invariant():
     assert transition.nav_paise == verified_nav_paise(transition.state)
 
 
+def test_modeled_small_trader_evidence_remains_explicitly_modeled():
+    policy = _policy(adverse_entry_slippage_bps=10)
+    state = initial_book("baseline", policy)
+    identity = _identity()
+    intent = _intent(state, identity, 2, D2)
+    quote = _quote(identity, D2, 10_000).model_copy(update={
+        "tradability_status": "modeled_small_trader",
+        "opening_capacity_status": "modeled_small_trader",
+        "evidence_ids": (
+            "daily-volume-proxy:1-percent",
+            "scenario:adverse-slippage=10bps",
+        ),
+    })
+
+    transition = process_open(
+        state,
+        D2,
+        policy,
+        (intent,),
+        {identity.isin: quote},
+        {identity.isin: 10_100},
+        next_session=D6,
+        entry_due_sessions={intent.intent_id: D6},
+    )
+
+    assert transition.events[0].disposition == "filled"
+    assert transition.events[0].event.modeled is True
+    assert transition.events[0].event.evidence_ids == quote.evidence_ids
+
+
 def test_replay_from_same_genesis_is_byte_equivalent():
     policy = _policy()
     identity = _identity()

@@ -304,8 +304,12 @@ class OpenQuote(StrictRecord):
     tick_paise: Annotated[int, Field(gt=0)]
     entry_fee_paise: Annotated[int, Field(ge=0)]
     exit_fee_paise: Annotated[int, Field(ge=0)]
-    tradability_status: Literal["verified", "restricted", "unknown"]
-    opening_capacity_status: Literal["verified", "unknown"]
+    tradability_status: Literal[
+        "verified", "restricted", "unknown", "modeled_small_trader"
+    ]
+    opening_capacity_status: Literal[
+        "verified", "unknown", "modeled_small_trader"
+    ]
     evidence_ids: tuple[NonEmpty, ...]
 
     @model_validator(mode="after")
@@ -313,8 +317,8 @@ class OpenQuote(StrictRecord):
         if self.raw_open_paise % self.tick_paise:
             raise ValueError("raw open must be aligned to the supplied tick")
         if (
-            self.tradability_status == "verified"
-            or self.opening_capacity_status == "verified"
+            self.tradability_status in {"verified", "modeled_small_trader"}
+            or self.opening_capacity_status in {"verified", "modeled_small_trader"}
         ) and not self.evidence_ids:
             raise ValueError("verified open evidence requires evidence IDs")
         return self

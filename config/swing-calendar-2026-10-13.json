@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "timezone": "Asia/Kolkata",
+  "start": "2026-10-13",
+  "end": "2026-12-14",
+  "regular_open": "09:15:00",
+  "regular_close": "15:30:00",
+  "regular_cutoff": "20:00:00",
+  "regular_source_ref": "https://www.nseindia.com/resources/exchange-communication-holidays; approved ST-D02 20:00 IST cutoff",
+  "closed_weekdays": [
+    "saturday",
+    "sunday"
+  ],
+  "closed_weekdays_source_ref": "https://nsearchives.nseindia.com/content/circulars/CMTR71775.pdf; normal NSE CM schedule",
+  "holidays": [
+    {
+      "date": "2026-10-20",
+      "source_ref": "https://archives.nseindia.com/content/circulars/CMTR71775.pdf; Dussehra"
+    },
+    {
+      "date": "2026-11-10",
+      "source_ref": "https://archives.nseindia.com/content/circulars/CMTR71775.pdf; Diwali Balipratipada"
+    },
+    {
+      "date": "2026-11-24",
+      "source_ref": "https://archives.nseindia.com/content/circulars/CMTR71775.pdf; Prakash Gurpurb Sri Guru Nanak Dev"
+    }
+  ],
+  "special_sessions": [
+    {
+      "date": "2026-11-08",
+      "open_at": "2026-11-08T14:20:00+05:30",
+      "close_at": "2026-11-08T15:40:00+05:30",
+      "cutoff_at": "2026-11-08T20:00:00+05:30",
+      "source_ref": "https://nsearchives.nseindia.com/content/circulars/CMTR76941.pdf; Diwali Muhurat trading"
+    }
+  ],
+  "amendments": []
+}

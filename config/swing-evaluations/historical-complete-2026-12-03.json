@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "protocol_id": "historical-complete-cycle-2026-12-03-v1",
+  "starts_on": "2026-12-03",
+  "ends_on": "2026-12-14",
+  "minimum_sessions": 20,
+  "minimum_distinct_decisions": 5,
+  "minimum_closed_trades": 5,
+  "block_size": 5,
+  "bootstrap_draws": 5000,
+  "random_seed": 20251214,
+  "maximum_drawdown": "0.20",
+  "adverse_cost_bps": 50,
+  "require_complete_liquidation": true,
+  "frozen_replay_chain": "c2eacbdfaf1f18c1dad3e63d64cee78fde6ccb9090b3c3bf82ffe22539a8577f"
+}

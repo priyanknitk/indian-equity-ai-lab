@@ -60,9 +60,9 @@ def _validate_quote(quote: OpenQuote, intent: Intent, policy: RiskPolicy) -> lis
         return ["identity_mismatch"]
     if quote.raw_open_paise % quote.tick_paise:
         return ["open_not_tick_aligned"]
-    if quote.tradability_status != "verified":
+    if quote.tradability_status not in {"verified", "modeled_small_trader"}:
         return [f"tradability_{quote.tradability_status}"]
-    if quote.opening_capacity_status != "verified":
+    if quote.opening_capacity_status not in {"verified", "modeled_small_trader"}:
         return ["opening_capacity_unknown"]
     if intent.quantity % quote.lot_size:
         return ["invalid_lot"]

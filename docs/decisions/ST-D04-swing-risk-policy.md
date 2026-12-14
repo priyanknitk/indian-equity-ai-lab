@@ -26,6 +26,14 @@ Approve the plan defaults:
   block NAV/performance and new risk.
 - Cash earns zero. No intraday stop or target is enabled.
 
+An explicitly labeled historical small-trader scenario may model fills only
+when quantity is no more than 1% of the next session's observed total volume,
+the identity is ordinary EQ, and 10 bps adverse entry and exit slippage is
+applied. Daily volume is a capacity proxy, not opening-auction depth. Such
+quotes use `modeled_small_trader` status and every event remains modeled.
+Fees must still be stated explicitly; the first diagnostic uses zero fees and
+is not a net-return claim.
+
 ## Costs and scenarios
 
 The implementation accepts dated side-specific fee, tick, lot, capacity,
